@@ -2,8 +2,13 @@
 import CmsPage from '../components/CmsPage.astro';
 import { loadCmsPage } from '../lib/content';
 const host = Astro.request.headers.get('host') || '';
-const page = await loadCmsPage(host, new URL(Astro.request.url).pathname);
+import MirrorContact from '../components/MirrorContact.astro';
+const path = Astro.url.pathname;
+const contactPreview = host.split(':')[0] === 'localhost' && process.env.RE_MIRROR_PREVIEW === '1'
+  && Astro.url.searchParams.get('mirror-preview') === '1'
+  && ['/contact-reallyenglish','/zh-cn/contact-reallyenglish'].includes(path);
+const page = contactPreview ? null : await loadCmsPage(host, path);
 if (page instanceof Response) return page;
-if (!page) return new Response('Not found', {status:404});
+if (!page && !contactPreview) return new Response('Not found', {status:404});
 ---
-<CmsPage page={page} />
+{page ? <CmsPage page={page} /> : <MirrorContact chinese={path.startsWith('/zh-cn/')} />}

@@ -1,0 +1,51 @@
+---
+import '../styles/reallyenglish-mirror.css';
+import MirrorHeader from './MirrorHeader.astro';
+import MirrorFooter from './MirrorFooter.astro';
+const {chinese} = Astro.props;
+const lang = chinese ? 'zh-cn' : 'en';
+const title = chinese ? '联系我们' : 'Contact us';
+const en = '/contact-reallyenglish';
+const zh = '/zh-cn' + en;
+const origin = 'https://www.reallyenglish.com';
+---
+<!doctype html>
+<html lang={lang}>
+<head>
+  <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>{title}</title><meta name="robots" content="noindex,nofollow"/>
+  <link rel="canonical" href={origin + Astro.url.pathname}/>
+  <link rel="alternate" hreflang="en" href={origin + en}/>
+  <link rel="alternate" hreflang="zh-cn" href={origin + zh}/>
+</head>
+<body class="re-mirror">
+  <a class="skip-link" href="#main">{chinese ? '跳至正文' : 'Skip to content'}</a>
+  <MirrorHeader contactLocale={lang}/>
+  <main id="main">
+    <a lang={chinese ? 'en' : 'zh-cn'} href={(chinese ? en : zh) + '?mirror-preview=1'}>{chinese ? 'English' : '简体中文'}</a>
+    <h1>{title}</h1>
+    <section>
+      <p>{chinese ? '本地预览：使用示例咨询，不收集个人信息。' : 'Local preview only. Try a sample enquiry without entering personal details.'}</p>
+      <blockquote>{chinese ? '我想了解适合我们团队的英语课程。' : 'Which English course would suit our team?'}</blockquote>
+      <button type="button" data-contact-demo>{chinese ? '预览确认信息' : 'Preview confirmation'}</button>
+      <p role="status" data-message={chinese ? '演示完成。未发送任何信息。' : 'Demo complete. Nothing was sent.'}></p>
+    </section>
+  </main>
+  <MirrorFooter/>
+  <script>
+    const status = document.querySelector<HTMLElement>('main [role=status]');
+    document.querySelector('[data-contact-demo]')?.addEventListener('click', () => {
+      if (status) status.textContent = status.dataset.message || '';
+    });
+  </script>
+</body>
+</html>
+<style>
+  .re-mirror main {max-width: 720px; margin: 0 auto; padding: 3rem 1.5rem; text-align:center}
+  .re-mirror main a {color:#543799; padding:12px; display:inline-block}
+  h1 {font-size:clamp(2rem,5vw,3rem);line-height:1.1;margin:1rem 0 2rem}
+  section {background:#f5f2ff;padding:clamp(1rem,5vw,3rem);border-radius:16px}
+  blockquote {font-size:1.25rem;margin:1.5rem 0}
+  .re-mirror main button {background:var(--re-green);color:white;border:0;border-radius:24px;padding:12px 22px;cursor:pointer}
+  [role=status] {min-height:1.6em;margin-bottom:0}
+</style>

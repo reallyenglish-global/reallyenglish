@@ -1,4 +1,5 @@
 ---
+const {contactLocale} = Astro.props;
 const groups = [
  {label:'COURSES',links:['English for Cabin Crew','English for Hospitality','Practical English, New edition','Practical English Starter','TOEFL ITP® Practice tests','Academic English','Business Speaking','IELTS Preparation','Tracker for the TOEIC','Kickoff for the TOEIC','Writing for Business','Need to Read','Wordmine 2']},
  {label:'SOLUTIONS',links:['Blended learning solution','Sector solutions']},
@@ -11,9 +12,9 @@ const groups = [
  <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav"><span aria-hidden="true">☰</span> Menu</button>
  <nav id="primary-nav" class="primary-nav" aria-label="Main navigation">
  {groups.map(group=><details class="nav-group"><summary>{group.label}</summary><div class="dropdown"><ul>{group.links.map(link=><li><a href="#review-only" aria-label={`${link} (review only; not implemented)`}>{link}</a>{link==='Sector solutions'&&<ul class="sector-destinations">{['Corporates','Private Language Schools','Universities'].map(sector=><li><a href="#review-only" aria-label={`${sector} (review only; not implemented)`}>{sector}</a></li>)}</ul>}</li>)}</ul><p>Review-only destinations · not implemented</p></div></details>)}
- <a class="contact-link" href="#review-only">CONTACT US <span class="sr-only">(review only)</span></a>
+ <a class="contact-link" href={contactLocale==='zh-cn'?'/zh-cn/contact-reallyenglish?mirror-preview=1':'/contact-reallyenglish?mirror-preview=1'}>{contactLocale==='zh-cn'?'联系我们':'CONTACT US'}</a>
  </nav>
- <details class="language"><summary aria-label="Language">◎</summary><div class="dropdown language-menu"><a href="#review-only">English (review only)</a><a href="#review-only">Português (review only)</a><a href="#review-only">简体中文 (review only)</a></div></details>
+ <details class="language"><summary aria-label="Language">◎</summary><div class="dropdown language-menu"><a lang="en" href={contactLocale ? '/contact-reallyenglish?mirror-preview=1' : '#review-only'}>English{!contactLocale && ' (review only)'}</a><a href="#review-only">Português (review only)</a><a lang="zh-cn" href={contactLocale ? '/zh-cn/contact-reallyenglish?mirror-preview=1' : '#review-only'}>简体中文{!contactLocale && ' (review only)'}</a></div></details>
  <a class="trial-button header-trial" href="/individual-org-direct?mirror-preview=1">START A FREE TRIAL</a>
 </header>
 <script>

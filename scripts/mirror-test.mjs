@@ -13,6 +13,18 @@ try {
   assert.ok(port,`server readiness: ${logs}`);
   const response=await request();assert.equal(response.status,200);const $=load(response.body);
   assert.equal($('video[autoplay]').length,0,'hero is static by default, without unstoppable motion');
+  assert.equal($('.contact-link').attr('href'),'/contact-reallyenglish?mirror-preview=1');
+  for(const [path,lang,title] of [['/contact-reallyenglish','en','Contact us'],['/zh-cn/contact-reallyenglish','zh-cn','联系我们']]){
+    const url=path+'?mirror-preview=1';
+    const res=await request(url);assert.equal(res.status,200);
+    const doc=load(res.body);
+    assert.equal(doc('html').attr('lang'),lang);
+    assert.equal(doc('h1').text(),title);
+    assert.equal(doc('link[rel=canonical]').attr('href'),'https://www.reallyenglish.com'+path);
+    assert.equal(doc('link[hreflang]').length,2);
+    assert.equal(doc('form,input,textarea').length,0);
+    for(const other of [await request(path),await request(url,'127.0.0.1')])assert.doesNotMatch(other.body,/data-contact-demo/);
+  }
   for(const title of ['Proven track record','What we do','How we do it']) assert.ok($('h2').toArray().some(e=>$(e).text()===title),`missing section: ${title}`);
   assert.match($('main').text(),/More than 1.8 million students/);
   assert.equal($('.feature-tile').length,8,'eight observed feature tiles');
