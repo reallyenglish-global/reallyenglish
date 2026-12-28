@@ -19,3 +19,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: make test NODE_RUN=env
+      - run: npm run test:mirror
+      - run: node scripts/mirror-isolation-test.mjs

@@ -1,0 +1,30 @@
+---
+import '../styles/reallyenglish-mirror.css';
+import MirrorHeader from './MirrorHeader.astro';
+import MirrorFooter from './MirrorFooter.astro';
+import MirrorHomeSections from './MirrorHomeSections.astro';
+import MirrorTestimonials from './MirrorTestimonials.astro';
+---
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+ <meta name="description" content="Digital content and platform solutions for English language learning"/>
+ <meta name="robots" content="noindex,nofollow"/>
+ <title>Reallyenglish — homepage mirror review</title>
+</head>
+<body class="re-mirror">
+ <a class="skip-link" href="#main">Skip to content</a>
+ <MirrorHeader/>
+ <main id="main">
+  <section class="hero" aria-labelledby="hero-title">
+   <div class="hero-shade"></div>
+   <div class="hero-copy"><h1 id="hero-title">Passionate about helping people communicate in English</h1><p>Digital content and platform solutions for English language learning</p><a class="trial-button" href="/individual-org-direct?mirror-preview=1">START A FREE TRIAL</a></div>
+   <span class="preview-note">Local layout review · media omitted</span>
+  </section>
+  <MirrorTestimonials/>
+  <MirrorHomeSections/>
+ </main>
+ <MirrorFooter/>
+</body>
+</html>
