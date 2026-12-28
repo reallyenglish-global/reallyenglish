@@ -6,10 +6,12 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
+    "dev": "node ./node_modules/astro/bin/astro.mjs dev",
+    "build": "node ./node_modules/astro/bin/astro.mjs build",
     "test": "node scripts/smoke-test.mjs",
-    "preview": "astro preview",
+    "test:mirror": "node scripts/mirror-test.mjs",
+    "test:mirror:browser": "node scripts/mirror-browser-test.mjs",
+    "preview": "node ./node_modules/astro/bin/astro.mjs preview",
     "start": "node ./dist/server/entry.mjs",
     "astro": "astro"
   },

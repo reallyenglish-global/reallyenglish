@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {setTimeout as delay} from 'node:timers/promises';
+const {chromium}=await import(process.env.MIRROR_PLAYWRIGHT_MODULE||'playwright');
+const child=spawn(process.execPath,['dist/server/entry.mjs'],{env:{...process.env,HOST:'127.0.0.1',PORT:'0',RE_MIRROR_PREVIEW:'1',CRM_MODE:'demo',CMS_API_URL:''},stdio:['ignore','pipe','pipe']});
+let logs='';child.stdout.on('data',c=>logs+=c);child.stderr.on('data',c=>logs+=c);
+let browser;
+try{
+ let port;for(let i=0;i<100;i++){port=Number(logs.match(/127\.0\.0\.1:(\d+)/)?.[1]);if(port)break;if(child.exitCode!==null)throw Error(logs);await delay(100);}assert.ok(port,logs);
+ browser=await chromium.launch({headless:true,args:['--no-sandbox']});const page=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
+ const external=[];page.on('request',req=>{if(!req.url().startsWith(`http://localhost:${port}/`))external.push(req.url());});
+ await page.goto(`http://localhost:${port}/?mirror-preview=1`,{waitUntil:'load'});
+ const frame=await page.locator('.hero').evaluate(e=>({x:e.getBoundingClientRect().left,width:e.getBoundingClientRect().width,viewport:document.documentElement.clientWidth}));
+ assert.equal(frame.x,0,'homepage hero reaches the left viewport edge (no demo layout leakage)');assert.equal(frame.width,frame.viewport,'homepage hero spans the viewport');
+ const carousel=page.getByRole('region',{name:'Customer testimonials'});assert.equal(await carousel.count(),1,'accessible customer testimonial carousel');
+ const visibleQuote=()=>carousel.locator('article:not([hidden])');
+ const slides=await carousel.locator('article').allTextContents();
+ assert.ok(slides.length>=3);
+ const checkSlide=async index=>{
+   assert.equal(await visibleQuote().count(),1);
+   assert.equal(await visibleQuote().textContent(),slides.at(index));
+ };
+ await checkSlide(0);
+ await carousel.getByRole('button',{name:'Next testimonial'}).click();await checkSlide(1);
+ await carousel.getByRole('button',{name:'Previous testimonial'}).click();await checkSlide(0);
+ await carousel.getByRole('button',{name:'Previous testimonial'}).click();await checkSlide(-1);
+ await carousel.getByRole('button',{name:'Next testimonial'}).focus();await page.keyboard.press('Enter');await checkSlide(0);
+ console.log('PASS: carousel next, previous, wraparound and keyboard activation');
+ for(const width of [1440,390]){await page.setViewportSize({width,height:1000});await page.evaluate(async()=>{for(const image of document.images)image.loading='eager';await Promise.all(Array.from(document.images).map(image=>image.decode().catch(()=>{})));});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`overflow at ${width}`);assert.deepEqual(await page.locator('img').evaluateAll(images=>images.filter(image=>!image.complete||image.naturalWidth===0).map(image=>image.src)),[]);}
+ await page.getByRole('button',{name:'Menu',exact:true}).click();assert.equal(await page.getByRole('button',{name:'Menu',exact:true}).getAttribute('aria-expanded'),'true');await page.getByText('SOLUTIONS',{exact:true}).click();await page.getByRole('link',{name:'Blended learning solution (review only; not implemented)',exact:true}).click();assert.equal(new URL(page.url()).hash,'#review-only');await page.keyboard.press('Escape');assert.equal(await page.getByRole('button',{name:'Menu',exact:true}).getAttribute('aria-expanded'),'false');
+ assert.deepEqual(external,[]);assert.equal(await page.locator('form,input').count(),0);
+ console.log('PASS: desktop/mobile no overflow, all images load, mobile navigation and Escape, zero external requests or forms');
+}finally{await browser?.close();child.kill('SIGTERM');await Promise.race([new Promise(r=>child.once('exit',r)),delay(3000)]);if(child.exitCode===null)child.kill('SIGKILL');}

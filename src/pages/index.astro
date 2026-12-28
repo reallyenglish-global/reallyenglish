@@ -4,17 +4,19 @@ import LeadForm from '../components/LeadForm.astro';
 import SiteLayout from '../layouts/SiteLayout.astro';
 import {configuredBrand,contentMode,loadBrand,loadHomePage,brandTheme} from '../lib/site';
 import {loadCmsPage} from '../lib/content';
+import ReallyenglishMirror from '../components/ReallyenglishMirror.astro';
 const host=Astro.request.headers.get('host') || '';
+const mirrorPreview = host.split(':')[0] === 'localhost' && process.env.RE_MIRROR_PREVIEW === '1' && Astro.url.searchParams.get('mirror-preview') === '1';
 const tenant=configuredBrand(host);
-if (!tenant) return new Response('Not found',{status:404});
-const published=tenant.slug==='reallyenglish' && contentMode()!=='demo';
+if (!tenant && !mirrorPreview) return new Response('Not found',{status:404});
+const published=!mirrorPreview && !!tenant && tenant.slug==='reallyenglish' && contentMode()!=='demo';
 const cms=published ? await loadCmsPage(host,'/') : null;
 if (cms instanceof Response) return cms;
 if (published && !cms) return new Response('Not found',{status:404});
-const brand=cms ? tenant : await loadBrand(tenant);
-const demo=cms ? null : await loadHomePage(brand);
-const theme=brandTheme(brand);
+const brand=tenant && !mirrorPreview ? cms ? tenant : await loadBrand(tenant) : null;
+const demo=brand && !cms ? await loadHomePage(brand) : null;
+const theme=brand ? brandTheme(brand) : null;
 ---
-{cms ? <CmsPage page={cms} /> : demo && <SiteLayout brand={brand} title={`${brand.name} | English learning for real life`} description={demo.body} primary={theme.primary} accent={theme.accent}>
+{mirrorPreview ? <ReallyenglishMirror /> : cms ? <CmsPage page={cms} /> : demo && brand && theme && <SiteLayout brand={brand} title={`${brand.name} | English learning for real life`} description={demo.body} primary={theme.primary} accent={theme.accent}>
 <header><a href="/">{brand.logoText}</a></header><main><h1>{demo.title}</h1><p>{demo.body}</p>{demo.features.map(f=><section><h2>{f.title}</h2><p>{f.body}</p></section>)}<section id="contact"><LeadForm brandSlug={brand.slug} brandName={brand.name}/></section></main>
 </SiteLayout>}
