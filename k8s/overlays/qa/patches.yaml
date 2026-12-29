@@ -1,0 +1,94 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: website-config
+data:
+  $patch: replace
+  CMS_CONTENT_MODE: published
+  CMS_API_URL: http://cms:1337
+  CRM_MODE: demo
+  RE_CMS_SHELL: "1"
+  PUBLIC_SITE_ORIGINS: http://localhost:4321
+  BRAND_HOST_MAP: '{"localhost":"reallyenglish"}'
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: website
+spec:
+  template:
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: website
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: CMS_READ_TOKEN
+              valueFrom:
+                secretKeyRef: {name: qa-cms-reader, key: CMS_READ_TOKEN}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cms
+spec:
+  strategy:
+    type: Recreate
+  template:
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      volumes:
+        - $patch: replace
+        - name: uploads
+          persistentVolumeClaim:
+            claimName: qa-cms-uploads
+      containers:
+        - name: cms
+          imagePullPolicy: IfNotPresent
+          volumeMounts:
+            - $patch: replace
+            - name: uploads
+              mountPath: /app/public/uploads
+          envFrom: null
+          env:
+            - name: DATABASE_FILENAME
+              $patch: delete
+            - {name: DATABASE_CLIENT, value: postgres}
+            - {name: DATABASE_HOST, value: cms-db}
+            - {name: DATABASE_PORT, value: "5432"}
+            - {name: DATABASE_NAME, value: strapi_qa}
+            - {name: DATABASE_SSL, value: "true"}
+            - {name: DATABASE_SSL_REJECT_UNAUTHORIZED, value: "true"}
+            - {name: STRAPI_TELEMETRY_DISABLED, value: "true"}
+            - name: CMS_READ_TOKEN
+              valueFrom:
+                secretKeyRef: {name: qa-cms-reader, key: CMS_READ_TOKEN}
+            - name: APP_KEYS
+              valueFrom:
+                secretKeyRef: {name: qa-cms-runtime, key: APP_KEYS}
+            - name: ADMIN_JWT_SECRET
+              valueFrom:
+                secretKeyRef: {name: qa-cms-runtime, key: ADMIN_JWT_SECRET}
+            - name: API_TOKEN_SALT
+              valueFrom:
+                secretKeyRef: {name: qa-cms-runtime, key: API_TOKEN_SALT}
+            - name: TRANSFER_TOKEN_SALT
+              valueFrom:
+                secretKeyRef: {name: qa-cms-runtime, key: TRANSFER_TOKEN_SALT}
+            - name: ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef: {name: qa-cms-runtime, key: ENCRYPTION_KEY}
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef: {name: qa-cms-runtime, key: JWT_SECRET}
+            - name: DATABASE_USERNAME
+              valueFrom:
+                secretKeyRef: {name: qa-cms-runtime, key: DATABASE_USERNAME}
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: qa-cms-runtime, key: DATABASE_PASSWORD}
+            - name: DATABASE_SSL_CA
+              valueFrom:
+                secretKeyRef: {name: qa-cms-runtime, key: DATABASE_SSL_CA}

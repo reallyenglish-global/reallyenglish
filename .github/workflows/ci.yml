@@ -19,6 +19,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: make test NODE_RUN=env
+      - name: Verify private QA overlay offline with synthetic image references
+        run: /usr/bin/python3 -B -m unittest discover -s k8s/overlays/qa -v
       - run: npm run test:mirror
       - run: node scripts/mirror-isolation-test.mjs
       - run: node scripts/web-review-test.mjs
