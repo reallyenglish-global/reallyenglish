@@ -9,6 +9,7 @@ import { verifyCms } from './verify-cms.mjs';
 import { verifyContent } from './verify-content.mjs';
 import { verifyLeads } from './verify-leads.mjs';
 import { verifyBrowser } from './verify-browser.mjs';
+import { verifyQueued } from './verify-queued.mjs';
 import { verifyWorker } from './verify-worker.mjs';
 import { verifyPublication } from './verify-publication.mjs';
 if(process.env.GITHUB_ACTIONS !== 'true') throw new Error('hosted_disposable_only');
@@ -59,6 +60,7 @@ try{
  stage='publication';await verifyPublication(env.CMS_CI_WRITE_TOKEN);report.stages.publication=true;
  stage='crm';const crm=await verifyLeads();writeFileSync(resolve(reports,'crm.json'),JSON.stringify(crm,null,2));report.stages.crm=true;
  stage='browser';await verifyBrowser();report.stages.browser=true;
+ stage='queued';await verifyQueued({start,ready,stop,root,astroEnv});report.stages.queued=true;
  stage='worker';await verifyWorker();report.stages.worker=true;
  stage='crm-outage';await stop(astro);astro=start(['dist/server/entry.mjs'],root,{...astroEnv,TWENTY_BASE_URL:'http://127.0.0.1:1'},'astro-outage');await ready('http://127.0.0.1:4321/health',astro);const outage=await verifyLeads({unavailable:true});writeFileSync(resolve(reports,'crm-outage.json'),JSON.stringify(outage,null,2));report.stages.outage=true;
  report.success=true;

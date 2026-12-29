@@ -49,11 +49,26 @@ export function claim(now: number, cutoff: number, budget: number, leaseUntil: n
   });
 }
 
-export function finish(key: string, attempts: number, state: string, next: number) {
+export function finish(key: string, attempts: number, state: string, next: number, crmId?: string) {
   return local(async db => {
-    const result = await db.query(`UPDATE public.outbox SET state = $1, due = $2,
+    const result = await db.query(`UPDATE public.outbox SET state = $1, due = $2, crm_id = $5,
       payload = CASE WHEN $1 = 'queued' THEN payload END
-      WHERE key = $3 AND state = 'queued' AND attempts = $4`, [state, next, key, attempts]);
+      WHERE key = $3 AND state = 'queued' AND attempts = $4`, [state, next, key, attempts, crmId ?? null]);
     return result.rowCount === 1;
+  });
+}
+// No SMTP or network transport. Commit the notification and its idempotency
+// receipt in the same disposable database, independently of the CRM worker.
+export async function captureNotice(recipient: string) {
+  if (!/^[a-zA-Z0-9._+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(recipient) || recipient.length > 254)
+    throw Error('invalid_test_recipient');
+  return local(async db => {
+    const result = await db.query(`INSERT INTO public.test_mailbox(key,crm_id,recipient,message)
+      SELECT o.key,o.crm_id,$1,'[TEST] Website enquiry verified in Twenty. Record: ' || o.crm_id
+      FROM public.outbox o WHERE o.state = 'delivered'
+        AND NOT EXISTS (SELECT 1 FROM public.test_mailbox m WHERE m.key = o.key)
+      ORDER BY o.created,o.key LIMIT 1 FOR UPDATE OF o SKIP LOCKED
+      ON CONFLICT(key) DO NOTHING`, [recipient]);
+    return result.rowCount === 1 ? 'captured' : 'idle';
   });
 }

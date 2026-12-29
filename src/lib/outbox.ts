@@ -92,12 +92,14 @@ export async function processOne(now = Date.now()) {
 
 // No transaction during HTTP. The attempt fences late workers after a reclaim.
 async function deliver(job: Job | undefined, now: number,
-  finish: (key: string, attempts: number, state: string, next: number) => boolean | Promise<boolean>) {
+  finish: (key: string, attempts: number, state: string, next: number, crmId?: string) => boolean | Promise<boolean>) {
   if (!job) return 'idle';
   const payload = verifiedPayload(job);
-  const status = payload ? (await deliverTwenty(payload, new Date(job.created).toISOString())).status : 409;
+  const response = payload ? await deliverTwenty(payload, new Date(job.created).toISOString()) : undefined;
+  const status = response?.status ?? 409;
+  const crmId = response?.status === 202 ? (await response.json()).id : undefined;
   const state = status === 202 ? 'delivered' : status === 409 || job.attempts >= maxAttempts ? 'dead' : 'queued';
   const next = now + 10_000 * 2 ** (job.attempts - 1);
-  if (!await finish(job.key, job.attempts, state, next)) return 'superseded';
+  if (!await finish(job.key, job.attempts, state, next, crmId)) return 'superseded';
   return state === 'queued' ? 'retry' : state;
 }
