@@ -1,6 +1,5 @@
 import type { APIRoute, APIContext } from 'astro';
 import { createHash } from 'node:crypto';
-import { configuredBrand, contentMode } from '../../lib/site';
 
 export const prerender = false;
 const json = (body: object, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -47,6 +46,7 @@ function pathValue(value: unknown): string {
 }
 
 export const POST: APIRoute = async (context: APIContext) => {
+  const { configuredBrand, contentMode } = await import('../../lib/site');
   const { request } = context;
   const requestUrl = new URL(request.url);
   // Never consult forwarded headers, body/query tenant selectors or suffix matches.
@@ -119,7 +119,27 @@ export const POST: APIRoute = async (context: APIContext) => {
       consentVersion: 'website-enquiry-v1', submissionId: body.submissionId.toLowerCase() };
   } catch { return invalid(); }
   if (mode === 'demo') return json({ ok: true, mode: 'demo' }, 202);
+  if (mode === 'twenty-outbox') {
+    if (!['localhost', '127.0.0.1'].includes(requestUrl.hostname) || !String(payload.email).endsWith('@example.invalid')) return invalid();
+    try {
+      const { enqueue } = await import('../../lib/outbox.ts');
+      const state = enqueue(payload);
+      if (state === 'conflict') return conflict();
+      if (state === 'dead') return unavailable();
+      return json({ ok: true, mode: state }, 202);
+    } catch { return unavailable(); }
+  }
   if (mode !== 'twenty') return json({ error: 'CRM integration is not configured.' }, 503);
+  return deliverTwenty(payload);
+};
+
+const conflict = () => json({ error: 'This submission has already been used.' }, 409);
+type Payload = Record<string, string | boolean>;
+export function identity(payload: Payload) {
+  return { dedupKey: sha256(`${payload.brandSlug}\0${payload.submissionId}`), payloadHash: sha256(JSON.stringify(payload)) };
+}
+
+export async function deliverTwenty(payload: Payload, consentAt?: string) {
   const baseValue = process.env.TWENTY_BASE_URL, apiKey = process.env.TWENTY_API_KEY;
   const objectName = process.env.TWENTY_LEAD_OBJECT_API_NAME ?? 'websiteLeads';
   if (!baseValue || !apiKey || objectName !== 'websiteLeads') return json({ error: 'CRM integration is not configured.' }, 503);
@@ -129,7 +149,7 @@ export const POST: APIRoute = async (context: APIContext) => {
     if (endpoint.username || endpoint.password || endpoint.search || endpoint.hash || (endpoint.protocol !== 'https:' && !(endpoint.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname)))) throw new Error('config');
     endpoint.pathname = `${endpoint.pathname.replace(/\/$/, '')}/rest/${objectName}`;
   } catch { return json({ error: 'CRM integration is not configured.' }, 503); }
-  const dedupKey = sha256(`${brand.slug}\0${payload.submissionId}`), payloadHash = sha256(JSON.stringify(payload));
+  const { dedupKey, payloadHash } = identity(payload);
   const headers = { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' };
   const read = async (): Promise<Record<string, unknown> | undefined> => {
     const url = new URL(endpoint);
@@ -142,15 +162,16 @@ export const POST: APIRoute = async (context: APIContext) => {
     return rows[0];
   };
   const result = (row: Record<string, unknown>) => {
-    if (row.payloadHash !== payloadHash) return json({ error: 'This submission has already been used.' }, 409);
+    if (row.payloadHash !== payloadHash) return conflict();
     if (!Object.entries(payload).every(([key, value]) => row[key] === value) || typeof row.consentAt !== 'string' || !Number.isFinite(Date.parse(row.consentAt))) return unavailable();
+    if (consentAt && Date.parse(row.consentAt) !== Date.parse(consentAt)) return unavailable();
     return json({ ok: true, id: row.id }, 202);
   };
   try {
     const existing = await read();
     if (existing) return result(existing);
     // The schema's unique dedupKey is the race barrier; GET alone is insufficient.
-    const response = await fetch(endpoint, { method: 'POST', headers, redirect: 'error', signal: AbortSignal.timeout(8000), body: JSON.stringify({ ...payload, dedupKey, payloadHash, consentAt: new Date().toISOString() }) });
+    const response = await fetch(endpoint, { method: 'POST', headers, redirect: 'error', signal: AbortSignal.timeout(8000), body: JSON.stringify({ ...payload, dedupKey, payloadHash, consentAt: consentAt ?? new Date().toISOString() }) });
     await response.body?.cancel();
     // Read even after non-2xx: a competing create may have won the unique constraint.
     const saved = await read();
