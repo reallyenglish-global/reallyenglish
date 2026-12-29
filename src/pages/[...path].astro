@@ -7,12 +7,14 @@ import MirrorContact from '../components/MirrorContact.astro';
 const path = Astro.url.pathname;
 import {reviewCourses} from '../lib/review-media';
 import MirrorCourse from '../components/MirrorCourse.astro';
+import {reviewCatalogue} from '../lib/catalogue';
+const entry=reviewCatalogue(Astro.request)?.pages.get(path);
 const lang=path==='/practical-english-starter'?'en':path==='/zh-cn/practical-english-starter'?'zh-cn':null;
 const course=lang && reviewCourses(Astro.request)?.courses[lang];
 const contactPreview = showMirror(host, Astro.url)
   && ['/contact-reallyenglish','/zh-cn/contact-reallyenglish'].includes(path);
-const page = course || contactPreview ? null : await loadCmsPage(host, path);
+const page = entry || course || contactPreview ? null : await loadCmsPage(host, path);
 if (page instanceof Response) return page;
-if (!page && !course && !contactPreview) return new Response('Not found', {status:404});
+if (!page && !entry && !course && !contactPreview) return new Response('Not found', {status:404});
 ---
-{course ? <MirrorCourse course={course} lang={lang}/> : page ? <CmsPage page={page} /> : <MirrorContact chinese={path.startsWith('/zh-cn/')} />}
+{entry ? <MirrorCourse course={entry} lang={entry.chinese?'zh-cn':entry.locale} catalogue/> : course ? <MirrorCourse course={course} lang={lang}/> : page ? <CmsPage page={page} /> : <MirrorContact chinese={path.startsWith('/zh-cn/')} />}

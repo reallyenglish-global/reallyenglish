@@ -5,7 +5,10 @@ import {reviewCourses,reviewMedia} from '../lib/review-media';
 const {contactLocale,courseLocale} = Astro.props;
 const chinese=(courseLocale || contactLocale)==='zh-cn';
 const starter=reviewCourses(Astro.request);
-const target=courseLocale?'/practical-english-starter':contactLocale?'/contact-reallyenglish':'';
+import {reviewCatalogue} from '../lib/catalogue';
+const catalogue=reviewCatalogue(Astro.request);
+const entry=catalogue?.pages.get(Astro.url.pathname);
+const target=entry?.en || (courseLocale?'/practical-english-starter':contactLocale?'/contact-reallyenglish':'');
 const starterPath=(chinese?'/zh-cn':'')+'/practical-english-starter';
 const published = Astro.slots.has('navigation');
 const groups = [
@@ -20,12 +23,14 @@ const groups = [
  <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav"><span aria-hidden="true">☰</span> Menu</button>
  <nav id="primary-nav" class="primary-nav" aria-label="Main navigation">
  <slot name="navigation">
- {groups.map(group=><details class="nav-group"><summary>{chinese && group.label==='COURSES'?'课程':group.label}</summary><div class="dropdown"><ul>{group.links.map(link=><li>{starter && link==='Practical English Starter' ? <a href={starterPath}>{starter.courses[chinese?'zh-cn':'en'].title}</a> : <a href="#review-only" aria-label={`${link} (review only; not implemented)`}>{link}</a>}{link==='Sector solutions'&&<ul class="sector-destinations">{['Corporates','Private Language Schools','Universities'].map(sector=><li><a href="#review-only" aria-label={`${sector} (review only; not implemented)`}>{sector}</a></li>)}</ul>}</li>)}</ul><p>Some destinations are unavailable in this preview</p></div></details>)}
+ {groups.map(group=><details class="nav-group"><summary>{chinese && group.label==='COURSES'?'课程':group.label}</summary><div class="dropdown"><ul>{group.links.map(link=>{
+  const item=catalogue?.menu.get(link);
+  return <li>{item ? <a href={chinese?item.zh:item.en}>{chinese?item.name:link}</a> : starter && link==='Practical English Starter' ? <a href={starterPath}>{starter.courses[chinese?'zh-cn':'en'].title}</a> : <a href="#review-only" aria-label={`${link} (review only; not implemented)`}>{link}</a>}{link==='Sector solutions'&&<ul class="sector-destinations">{['Corporates','Private Language Schools','Universities'].map(sector=><li><a href="#review-only" aria-label={`${sector} (review only; not implemented)`}>{sector}</a></li>)}</ul>}</li>})}</ul><p>Some destinations are unavailable in this preview</p></div></details>)}
  <a class="contact-link" href={chinese?'/zh-cn/contact-reallyenglish' + suffix:'/contact-reallyenglish' + suffix}>{chinese?'联系我们':'CONTACT US'}</a>
  </slot>
  </nav>
  { !published && <>
- <details class="language"><summary aria-label="Language">◎</summary><div class="dropdown language-menu"><a lang="en" href={target ? target + suffix : '#review-only'}>English{!target && ' (review only)'}</a><a href="#review-only">Português (review only)</a><a lang="zh-cn" href={target ? '/zh-cn' + target + suffix : '#review-only'}>简体中文{!target && ' (review only)'}</a></div></details>
+ <details class="language"><summary aria-label="Language">◎</summary><div class="dropdown language-menu"><a lang="en" href={target ? target + suffix : '#review-only'}>English{!target && ' (review only)'}</a><a href="#review-only">Português (review only)</a><a lang="zh-cn" href={entry?.zh || (target ? '/zh-cn' + target + suffix : '#review-only')}>简体中文{!target && ' (review only)'}</a></div></details>
  <a class="trial-button header-trial" href={'/individual-org-direct' + suffix}>START A FREE TRIAL</a>
  </>}
 </header>

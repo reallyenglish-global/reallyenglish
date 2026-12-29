@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {courseRoutes} from '../../src/lib/course-routes.mjs';
 import {load} from 'cheerio';
 
 export async function verifyShell(manifest, draftPath, port=4322) {
@@ -10,7 +11,7 @@ export async function verifyShell(manifest, draftPath, port=4322) {
   };
   const course = manifest.pages.find(p => /practical-english/.test(p.path));
   assert.ok(course, 'Missing course in disposable manifest');
-  for (const path of ['/', course.path, '/practical-english-starter', '/zh-cn/practical-english-starter', '/contact-reallyenglish', '/zh-cn/contact-reallyenglish']) {
+  for (const path of ['/', ...courseRoutes.flatMap(([, ,en,zh])=>[en,zh]), course.path, '/practical-english-starter', '/zh-cn/practical-english-starter', '/contact-reallyenglish', '/zh-cn/contact-reallyenglish']) {
     const page = manifest.pages.find(p => p.path === path);
     assert.ok(page);
     const response = await get(path);

@@ -2,7 +2,9 @@
 import MirrorHeader from './MirrorHeader.astro';
 import MirrorFooter from './MirrorFooter.astro';
 import '../styles/reallyenglish-mirror.css';
+import type {Entry} from '../lib/catalogue';
 const {course,lang}=Astro.props;
+const entry:Entry|undefined=Astro.props.catalogue?course:undefined;
 const zh=lang==='zh-cn';
 const origin='https://www.reallyenglish.com';
 const path='/practical-english-starter';
@@ -15,13 +17,25 @@ const labels=zh?['口语（Speaking）课文示例','听力（Listening）课文
   <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>{course.title} | Reallyenglish</title><meta name="robots" content="noindex,nofollow"/>
   <link rel="canonical" href={origin+Astro.url.pathname}/>
-  <link rel="alternate" hreflang="en" href={origin+path}/>
-  <link rel="alternate" hreflang="zh-cn" href={origin+'/zh-cn'+path}/>
+  <link rel="alternate" hreflang={entry?.locale || 'en'} href={origin+(entry?.en || path)}/>
+  <link rel="alternate" hreflang="zh-cn" href={origin+(entry?.zh || '/zh-cn'+path)}/>
 </head>
 <body class="re-mirror">
   <a class="skip-link" href="#main">{zh?'跳至正文':'Skip to content'}</a>
   <MirrorHeader courseLocale={lang}/>
-  <main id="main" data-course>
+  <main id="main" data-course data-catalogue={entry?'true':undefined}>
+    {entry ? <>
+      <img class="banner" src={'/review-media/'+entry.banner} alt=""/>
+      <section>
+        <h1>{entry.title}</h1>
+        {entry.parts.map(part=>part.kind==='heading' ? <h2>{part.lines[0]}</h2> :
+          part.kind==='paragraph' ? <p>{part.lines[0]}</p> :
+          <ul>{part.lines.map(line=><li>{line}</li>)}</ul>)}
+        <img class="example" loading="lazy" src={'/review-media/'+entry.image} alt={entry.title+(zh?' · 课程示例':' · Course preview')}/>
+        <a class="trial-button" href={(zh?'/zh-cn':'')+'/contact-reallyenglish'}>{zh?'联系我们':'Contact us'}</a>
+      </section>
+    </> : <>
+
     <img class="banner" src="/review-media/starter-banner.png" alt=""/>
     <section>
       <h1>{course.title}</h1>
@@ -40,6 +54,7 @@ const labels=zh?['口语（Speaking）课文示例','听力（Listening）课文
       {course.paragraphs.map((p:string)=><p>{p}</p>)}
       <a class="trial-button" href={(zh?'/zh-cn':'')+'/contact-reallyenglish'}>{zh?'联系我们':'Contact us'}</a>
     </section>
+    </>}
   </main>
   <MirrorFooter/>
 </body>
@@ -56,6 +71,7 @@ const labels=zh?['口语（Speaking）课文示例','听力（Listening）课文
   li{margin-bottom:.25em}
   .actions{display:grid;justify-items:center;gap:28px;margin-top:70px;text-align:center}
   .actions button{font-size:12px;font-weight:700;line-height:1.5;letter-spacing:1px;text-transform:uppercase;border:none;background:#268851;color:white;padding:16px 28px;border-radius:32px;cursor:not-allowed}
+  .example{display:block;max-width:100%;max-height:540px;margin:3rem auto;object-fit:contain}
   .lesson{width:100%;display:block;background:white}
   @media(max-width:760px){.banner{height:270px;object-position:left center}section{font-size:17px}.actions{gap:22px}}
 </style>
