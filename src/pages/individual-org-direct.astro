@@ -1,9 +1,10 @@
 ---
+import {showMirror} from '../lib/review';
 import CmsPage from '../components/CmsPage.astro';
 import MirrorTrial from '../components/MirrorTrial.astro';
 import {loadCmsPage} from '../lib/content';
 const host = Astro.request.headers.get('host') || '';
-const localPreview = host.split(':')[0] === 'localhost' && process.env.RE_MIRROR_PREVIEW === '1' && Astro.url.searchParams.get('mirror-preview') === '1';
+const localPreview = showMirror(host, Astro.url);
 const page = localPreview ? null : await loadCmsPage(host, Astro.url.pathname);
 if (page instanceof Response) return page;
 if (!page && !localPreview) return new Response('Not found', {status:404});

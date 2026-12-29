@@ -21,3 +21,4 @@ jobs:
       - run: make test NODE_RUN=env
       - run: npm run test:mirror
       - run: node scripts/mirror-isolation-test.mjs
+      - run: node scripts/web-review-test.mjs

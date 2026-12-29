@@ -1,4 +1,5 @@
 ---
+import {showMirror} from '../lib/review';
 import CmsPage from '../components/CmsPage.astro';
 import LeadForm from '../components/LeadForm.astro';
 import SiteLayout from '../layouts/SiteLayout.astro';
@@ -6,7 +7,7 @@ import {configuredBrand,contentMode,loadBrand,loadHomePage,brandTheme} from '../
 import {loadCmsPage} from '../lib/content';
 import ReallyenglishMirror from '../components/ReallyenglishMirror.astro';
 const host=Astro.request.headers.get('host') || '';
-const mirrorPreview = host.split(':')[0] === 'localhost' && process.env.RE_MIRROR_PREVIEW === '1' && Astro.url.searchParams.get('mirror-preview') === '1';
+const mirrorPreview = showMirror(host, Astro.url);
 const tenant=configuredBrand(host);
 if (!tenant && !mirrorPreview) return new Response('Not found',{status:404});
 const published=!mirrorPreview && !!tenant && tenant.slug==='reallyenglish' && contentMode()!=='demo';

@@ -1,5 +1,7 @@
 ---
-const trial = '/individual-org-direct?mirror-preview=1';
+import {reviewSuffix} from '../lib/review';
+const suffix = reviewSuffix(Astro.request.headers.get('host') || '');
+const trial = '/individual-org-direct' + suffix;
 const firstTiles = [
  ['client-driven.svg','Client Driven','Focused on partner success'],
  ['accelerated-learning.svg','Accelerated learning','Maximum efficiency of learner improvement'],

@@ -1,17 +1,19 @@
 ---
+import {reviewSuffix} from '../lib/review';
+const suffix = reviewSuffix(Astro.request.headers.get('host') || '');
 import '../styles/reallyenglish-mirror.css';
 ---
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="robots" content="noindex,nofollow" /><title>Free trial destination — review only</title></head>
 <body class="re-mirror">
-  <header class="site-header"><a class="brand" href="/?mirror-preview=1" aria-label="Reallyenglish home"><strong>Reallyenglish</strong></a></header>
+  <header class="site-header"><a class="brand" href={'/' + suffix} aria-label="Reallyenglish home"><strong>Reallyenglish</strong></a></header>
   <main class="review-placeholder" style="min-height:55vh;display:grid;align-content:center">
-    <p class="section-label">LOCAL DESTINATION MAPPING</p>
+    <p class="section-label">PREVIEW ONLY</p>
     <h1>START A FREE TRIAL</h1>
-    <p>The reference CTA resolves to /individual-org-direct. This local page confirms the intended destination only; the enquiry layout and all form behavior are unimplemented and disabled for review.</p>
-    <p><a href="/?mirror-preview=1">Return to homepage preview</a></p>
+    <p>The reference CTA resolves to /individual-org-direct. This page confirms the intended destination only; the enquiry layout and all form behavior are unimplemented and disabled for review.</p>
+    <p><a href={'/' + suffix}>Return to homepage preview</a></p>
   </main>
-  <footer class="site-footer"><strong>Reallyenglish</strong><p>Local visual review only. No form or third-party service is connected.</p></footer>
+  <footer class="site-footer"><strong>Reallyenglish</strong><p>Preview only. No form or third-party service is connected.</p></footer>
 </body>
 </html>
