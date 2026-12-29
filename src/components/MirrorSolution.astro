@@ -41,7 +41,7 @@ function destination(id:string){
       <p>{copy.intro}</p><img src={image('figure-0-'+lang)} alt={copy.title}/>
     </section> : <section class="lead">
       <p>{copy.introBody}</p>
-      <a class="trial-button" href="/individual-org-direct">{cn?'免费试用':'START A FREE TRIAL'}</a>
+      <a class="trial-button" href={cn?'/zh-cn/individual-org-direct':'/individual-org-direct'}>{cn?'免费试用':'START A FREE TRIAL'}</a>
     </section>}
     <div class:list={[{benefits:!blend}]}>
       {copy.sections.map(({title,body},i)=><section class:list={{mint:blend && i===1,split:blend && i===2}}>

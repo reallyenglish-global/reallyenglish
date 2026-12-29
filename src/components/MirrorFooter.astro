@@ -1,12 +1,16 @@
+---
+import {reviewSuffix} from '../lib/review';
+const suffix=reviewSuffix(Astro.request.headers.get('host') || '');
+const zh=/^\/zh-cn(?:\/|$)/.test(Astro.url.pathname);
+---
 <footer class="site-footer">
  <slot>
  <div class="section-inner footer-columns">
-  <div class="footer-mission"><strong>Reallyenglish</strong><p>Our mission is to work with educators worldwide to teach English efficiently and affordably, enriching lives by helping learners communicate with greater confidence.</p><a href="#review-only" aria-label="Facebook (review only)">f</a> <a href="#review-only" aria-label="LinkedIn (review only)">in</a></div>
-  <div class="footer-sites"><a href="#review-only">Mobile App <span class="sr-only">(review only)</span></a><p>Other Sites</p><a href="#review-only">中文 <span class="sr-only">(review only)</span></a><p>Company Reg. No. 16120581</p><p>VAT number: 369219369</p></div>
-  <div><h2>CONTACT US</h2><p>+44 (0) 20 71830470</p><p>partners@reallyenglish.com</p><p>167–169 Great Portland Street 5th Floor<br/>London W1W 5PF</p></div>
-  <div><h2>SIGN UP FOR UPDATES</h2><p>Email*</p><div class="disabled-email" aria-hidden="true"></div><button type="button" disabled>Updates unavailable</button><p class="footer-review">Newsletter disabled in preview. No data is collected.</p></div>
+  <div class="footer-mission"><strong>Reallyenglish</strong><p>{zh?'我们与全球教育工作者合作，让英语教学更高效、更实惠，帮助学习者更自信地交流。':'Our mission is to work with educators worldwide to teach English efficiently and affordably, enriching lives by helping learners communicate with greater confidence.'}</p></div>
+  <div class="footer-sites"><p>{zh?'其他语言':'Other languages'}</p><a lang={zh?'en':'zh-cn'} href={(zh?'/':'/zh-cn')+suffix}>{zh?'English':'简体中文'}</a><p>Company Reg. No. 16120581</p><p>VAT number: 369219369</p></div>
+  <div><h2>{zh?'联系我们':'CONTACT US'}</h2><p>+44 (0) 20 71830470</p><p>partners@reallyenglish.com</p><p>167–169 Great Portland Street 5th Floor<br/>London W1W 5PF</p></div>
+  <div><h2>{zh?'关注我们':'FOLLOW US'}</h2><p><a href="https://www.facebook.com/Reallyenglish/">Facebook</a></p><p><a href="https://www.linkedin.com/company/reallyenglish/about/">LinkedIn</a></p></div>
  </div>
- <div class="section-inner footer-meta"><span>© 2026 Reallyenglish. All rights reserved.</span><a href="#review-only">Privacy Policy (review only)</a></div>
- <aside id="review-only" class="review-notice" tabindex="-1">Preview only: some destinations are unavailable. No forms or third-party services are connected.</aside>
+ <div class="section-inner footer-meta"><span>© 2026 Reallyenglish. All rights reserved.</span><a href="https://www.reallyenglish.com/uk/privacy-policy">{zh?'隐私政策':'Privacy Policy'}</a></div>
  </slot>
 </footer>
