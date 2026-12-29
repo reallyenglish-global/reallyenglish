@@ -36,8 +36,16 @@ const { brandSlug, brandName } = Astro.props;
       try {
         const response = await fetch('/api/leads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) });
         const result = await response.json();
-        status.textContent = response.ok ? (result.mode === 'demo' ? 'Demo only: this enquiry was not saved or sent.' : 'Thank you. Your enquiry has been received.') : (result.error ?? 'We could not send your enquiry. Please try again later.');
-        if (response.ok) { form.reset(); submissionId = undefined; }
+        const accepted = response.status === 202 && result.ok === true;
+        const queued = accepted && result.mode === 'queued';
+        const demo = accepted && result.mode === 'demo';
+        const delivered = accepted && (result.mode === 'delivered' || (!result.mode && typeof result.id === 'string' && result.id.length > 0));
+        const zh = document.documentElement.lang.toLowerCase().startsWith('zh');
+        status.textContent = queued ? (zh ? '测试问询已保存，等待 CRM 确认。' : 'Test enquiry saved. Awaiting CRM confirmation.')
+          : demo ? 'Demo only: this enquiry was not saved or sent.'
+          : delivered ? 'Thank you. Your enquiry has been received.'
+          : (result.error ?? 'We could not confirm your enquiry. Please try again later.');
+        if (queued || demo || delivered) { form.reset(); submissionId = undefined; }
       } catch { status.textContent = 'We could not send your enquiry. Please try again later.'; }
       finally { button.disabled = false; }
     });

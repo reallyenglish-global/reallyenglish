@@ -87,3 +87,9 @@ mise exec node@24.22.3 -- node --test scripts/outbox.test.mjs scripts/outbox-pos
 Uses disposable SQLite and PostgreSQL, synthetic requests, fetch doubles and a loopback HTTP
 fixture, not a live CMS or Twenty workspace. This does not prove production
 readiness, disk failover, CRM schema enforcement or downstream follow-up.
+## Disposable receipt and notification gate
+
+Recreate the disposable cluster with the current schema; this is not an upgrade for persistent databases.
+The hosted full-site acceptance job submits English and Chinese contact forms to a second loopback Astro process. It forces a failed delivery, waits for the scheduled retry, then runs a fresh worker against the isolated Twenty instance and independently reads the matching record. A queued response is not a CRM receipt.
+
+`node scripts/test-notice.mjs` consumes one verified PostgreSQL delivery using `TEST_NOTICE_RECIPIENT` (CI: `owner@example.invalid`). A delivered row without a `test_mailbox` entry remains eligible across restarts. The mailbox uses the outbox key to avoid duplicate captures and stores the record reference, not lead content. It is destroyed with the temporary database. No external mail is sent. There is no live worker schedule, dead-letter alerting, SMTP acceptance or human inbox proof. The public review host stays in demo mode.

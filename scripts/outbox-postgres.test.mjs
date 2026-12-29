@@ -1,39 +1,29 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { registerHooks } from 'node:module';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import test from 'node:test';
-import { Client } from 'pg';
 import { enqueue, processOne } from '../src/lib/outbox.ts';
 import { POST } from '../src/pages/api/leads.ts';
 
-const bin = execFileSync('pg_config', ['--bindir'], { encoding: 'utf8' }).trim();
-const dir = mkdtempSync(join(tmpdir(), 'twenty-'));
-const data = join(dir, 'data');
-const role = 'twenty_synthetic';
-const env = { PATH: process.env.PATH, LC_ALL: 'C', HOME: dir };
-const pg = (cmd, ...args) => execFileSync(join(bin, cmd), args, { env, cwd: dir });
-let db, started = false;
+import { disposableQueue } from './disposable-queue.mjs';
+let db, queue;
 const hooks = registerHooks({ resolve(name, context, next) {
   return next(name === '../../lib/site' ? `${name}.ts` : name, context);
 } });
 
 test.after(async () => {
   hooks.deregister();
-  try { await db?.end(); } finally {
-    if (started) pg('pg_ctl', '-D', data, '-m', 'fast', '-w', 'stop');
-    rmSync(dir, { recursive: true });
-  }
+  await queue?.close();
 });
 
 test.before(async () => {
-  assert.match(dir, /^\/[a-zA-Z0-9_./-]+$/);
-  assert.ok(Buffer.byteLength(dir) < 90);
+  queue = await disposableQueue();
+  db = queue.db;
+  const { dir } = queue;
+  const env = { PATH: process.env.PATH, LC_ALL: 'C', HOME: dir };
   process.env = { ...env, NODE_ENV: 'test', CRM_MODE: 'twenty-outbox-postgres', CRM_OUTBOX_SOCKET: dir,
     CMS_CONTENT_MODE: 'published', CMS_API_URL: 'http://127.0.0.1:1337', CMS_READ_TOKEN: 'fixture',
     TWENTY_BASE_URL: 'http://127.0.0.1:3000', TWENTY_API_KEY: 'fixture' };
@@ -42,27 +32,7 @@ test.before(async () => {
     assert.equal(url.port, '1337');
     return Response.json({ path: '/', locale: 'en', canonical: 'https://www.reallyenglish.com/' });
   };
-  pg('initdb', '-D', data, '-U', 'bootstrap', '--auth-local=trust', '--auth-host=reject', '-E', 'UTF8');
-  pg('pg_ctl', '-D', data, '-l', join(dir, 'log'), '-w', 'start', '-o',
-    `-h '' -k ${dir} -p 5432 -c cluster_name=${role}`);
-  started = true;
-  const config = { host: dir, port: 5432, ssl: false };
-  const admin = new Client({ ...config, user: 'bootstrap', database: 'postgres' });
-  await admin.connect();
-  try {
-    assert.deepEqual((await admin.query(`SELECT current_setting('data_directory') AS path,
-      current_setting('listen_addresses') AS listen, current_database() AS db`)).rows,
-      [{ path: data, listen: '', db: 'postgres' }]);
-    await admin.query('CREATE ROLE twenty_synthetic LOGIN');
-    await admin.query('CREATE DATABASE twenty_synthetic OWNER twenty_synthetic');
-  } finally { await admin.end(); }
-  db = new Client({ ...config, user: role, database: role });
-  await db.connect();
-  assert.deepEqual((await db.query(`SELECT current_database() AS db, current_user AS owner,
-    current_setting('cluster_name') AS cluster, current_setting('port') AS port,
-    current_setting('is_superuser') AS admin, inet_server_addr() AS addr`)).rows,
-    [{ db: role, owner: role, cluster: role, port: '5432', admin: 'off', addr: null }]);
-  await db.query(readFileSync(new URL('./outbox-postgres.sql', import.meta.url), 'utf8'));
+
 });
 
 test.beforeEach(async () => { await db.query('DELETE FROM outbox'); });
@@ -153,10 +123,23 @@ test('SIGKILL after remote create: competing workers reclaim once, reconcile and
   assert.equal(saved.payloadHash, lead.hash);
   assert.equal(saved.dedupKey, lead.key);
   assert.equal(await worker().done, 'idle');
+  assert.equal(await (await import('../src/lib/outbox-postgres.ts')).captureNotice('owner@example.invalid'), 'idle');
   // Advance the persisted lease instead of sleeping a minute.
   assert.equal((await db.query(`UPDATE outbox SET due = 0 WHERE attempts = 1 AND state = 'queued'`)).rowCount, 1);
   assert.deepEqual((await Promise.all([worker().done, worker().done])).sort(), ['delivered', 'idle']);
   assert.equal(posts, 1);
+  const { captureNotice } = await import('../src/lib/outbox-postgres.ts');
+  const recipient = 'owner@example.invalid';
+  await assert.rejects(captureNotice('invalid\r\nCc: other@example.invalid'));
+  const deliveries = await Promise.all([captureNotice(recipient),captureNotice(recipient)]);
+  assert.deepEqual(deliveries.sort(), ['captured','idle']);
+  const notices = (await db.query('SELECT * FROM test_mailbox')).rows;
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].recipient, recipient);
+  assert.equal(notices[0].crm_id, saved.id);
+  assert.equal(notices[0].message.includes(saved.email), false);
+  assert.equal(notices[0].message.includes(saved.message), false);
+  assert.equal(await captureNotice(recipient), 'idle');
   assert.deepEqual((await db.query('SELECT state, attempts, payload FROM outbox')).rows,
     [{ state: 'delivered', attempts: 2, payload: null }]);
   assert.deepEqual(await (await submit()).json(), { ok: true, mode: 'delivered' });
@@ -188,7 +171,7 @@ test('synthetic-only configuration fails closed without fallback', async t => {
   t.after(() => { process.env = original; });
   assert.equal((await submission()({ email: 'test@example.org' })).status, 400);
   for (const change of [{ NODE_ENV: 'production' }, { CRM_OUTBOX_SOCKET: 'localhost' },
-    { CRM_OUTBOX_SOCKET: `${dir},` }, { CRM_OUTBOX_SOCKET: '' }]) {
+    { CRM_OUTBOX_SOCKET: `${queue.dir},` }, { CRM_OUTBOX_SOCKET: '' }]) {
     process.env = { ...original, ...change };
     assert.equal((await submission()()).status, 502);
     await assert.rejects(processOne());
