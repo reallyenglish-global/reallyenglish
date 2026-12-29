@@ -30,6 +30,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
         }).on('error',reject);
       });
       const routes = {'/':'Passionate about helping people communicate in English',
+        '/zh-cn':'帮助人们自信地用英语交流', '/zh-cn/individual-org-direct':'免费试用',
         '/individual-org-direct':'START A FREE TRIAL', '/contact-reallyenglish':'Contact us',
         '/zh-cn/contact-reallyenglish':'联系我们'};
       for (const [path,title] of Object.entries(routes)) {
@@ -42,6 +43,14 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           assert.equal(status,200);assert.equal($('h1').text(),title);
           assert.equal($('meta[name=robots]').attr('content'),'noindex,nofollow');
           assert.equal($('form,input,iframe,a[href*="mirror-preview"]').length,0);
+          assert.equal($('a[href="#review-only"],#review-only').length,0);
+          assert.doesNotMatch($('body').text(), /(?:p?review only|in this preview|预览版)/i);
+          assert.equal($('.language a[lang=pt]').attr('href'),'https://www.reallyenglish.com/pt/');
+          const zh = path.startsWith('/zh-cn');
+          assert.equal($('.brand').attr('href'),zh?'/zh-cn':'/');
+          assert.equal($('.language a[lang="zh-cn"]').attr('href'),zh?path:path==='/'?'/zh-cn':'/zh-cn'+path);
+          assert.equal($('.language a[lang="en"]').attr('href'),zh?path.slice(6)||'/':path);
+          assert.equal($('.footer-sites a[lang]').attr('href'),zh?'/':'/zh-cn');
           if (path==='/') {
             assert.ok(html.includes('ReallyEnglish'));
             assert.equal($('video').length,Number(Boolean(pack)));
@@ -179,7 +188,11 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
         if(path===caseEn || path===caseZh){
           assert.equal($('.language a[lang="zh-cn"]').attr('href'),caseZh);
           assert.equal($('.language a[lang="en"]').attr('href'),caseEn);
-        }else assert.equal($('link[hreflang],.language').length,0);
+        }else {
+          assert.equal($('link[hreflang]').length,0);
+          assert.equal($('.language a[lang="zh-cn"]').attr('href'),'/zh-cn');
+          assert.equal($('.language a[lang="en"]').attr('href'),'/');
+        }
       }
       for(const file of ['resources.json','resource-post0.webp']){
         const path='/review-media/'+file;

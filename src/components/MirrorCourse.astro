@@ -45,7 +45,7 @@ const labels=zh?['口语（Speaking）课文示例','听力（Listening）课文
       <ul>{course.items.map((item:string)=><li>{item}</li>)}</ul>
       <div class="actions">
         {labels.map(label=><button disabled>{label}</button>)}
-        <small>{zh?'预览版暂不提供课文示例及下载。':'Samples and downloads are unavailable in this preview.'}</small>
+        <small>{zh?'暂不提供课文示例及下载。':'Samples and downloads are currently unavailable.'}</small>
       </div>
     </section>
     <img class="lesson" src="/review-media/starter-app.png" alt={zh?'手机上的口语练习步骤':'Speaking exercise sequence in the mobile app'}/>

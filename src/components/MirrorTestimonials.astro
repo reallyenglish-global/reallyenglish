@@ -11,7 +11,7 @@ const samples = ['Course content', 'Learner experience', 'Teaching support'];
         {quotes ? quotes.map(({quote,name,role},index) => <article hidden={index!==0} aria-label={`${index+1} of ${quotes.length}`} aria-roledescription="slide">
           <blockquote><p>{quote}</p><footer><strong>{name}</strong><span>{role}</span></footer></blockquote>
         </article>) : samples.map((topic,index) => <article data-sample hidden={index!==0} aria-label={`${index+1} of ${samples.length}`} aria-roledescription="slide">
-          <p>Sample layout · {topic}</p><p>Customer quotes are omitted from this preview.</p>
+          <p>Sample layout · {topic}</p>
         </article>)}
       </div>
       <button type="button" data-step="1" aria-label="Next testimonial" aria-controls="testimonial-slides">▶</button>

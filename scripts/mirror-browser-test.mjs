@@ -27,7 +27,18 @@ try{
  await carousel.getByRole('button',{name:'Next testimonial'}).focus();await page.keyboard.press('Enter');await checkSlide(0);
  console.log('PASS: carousel next, previous, wraparound and keyboard activation');
  for(const width of [1440,390]){await page.setViewportSize({width,height:1000});await page.evaluate(async()=>{for(const image of document.images)image.loading='eager';await Promise.all(Array.from(document.images).map(image=>image.decode().catch(()=>{})));});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`overflow at ${width}`);assert.deepEqual(await page.locator('img').evaluateAll(images=>images.filter(image=>!image.complete||image.naturalWidth===0).map(image=>image.src)),[]);}
- await page.getByRole('button',{name:'Menu',exact:true}).click();assert.equal(await page.getByRole('button',{name:'Menu',exact:true}).getAttribute('aria-expanded'),'true');await page.getByText('SOLUTIONS',{exact:true}).click();await page.getByRole('link',{name:'Blended learning solution (review only; not implemented)',exact:true}).click();assert.equal(new URL(page.url()).hash,'#review-only');await page.keyboard.press('Escape');assert.equal(await page.getByRole('button',{name:'Menu',exact:true}).getAttribute('aria-expanded'),'false');
+ for(const width of [1440,390]) {
+   await page.setViewportSize({width,height:900});
+   for(const lang of ['zh-cn','en']) {
+     await page.locator('.language summary').click();
+     await page.locator(`.language a[lang="${lang}"]`).click();
+     assert.equal(await page.locator('html').getAttribute('lang'),lang);
+     assert.equal(new URL(page.url()).search,'?mirror-preview=1');
+     assert.equal(await page.locator('a[href="#review-only"]').count(),0);
+     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+   }
+ }
+ await page.getByRole('button',{name:'Menu' ,exact:true}).click();assert.equal(await page.getByRole('button',{name:'Menu',exact:true}).getAttribute('aria-expanded'),'true');await page.getByText('SOLUTIONS',{exact:true}).click();assert.ok(await page.getByText('Blended learning solution',{exact:true}).isVisible());await page.keyboard.press('Escape');assert.equal(await page.getByRole('button',{name:'Menu',exact:true}).getAttribute('aria-expanded'),'false');
  assert.deepEqual(external,[]);assert.equal(await page.locator('form,input').count(),0);
  await page.locator('.menu-toggle').click();
  await page.locator('.contact-link').click();
@@ -36,13 +47,11 @@ try{
    assert.equal(await page.locator('h1').innerText(),title);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    if(process.env.CONTACT_CAPTURE)await page.screenshot({path:`${process.env.CONTACT_CAPTURE}/contact-${width}.png`});
-   const requests=[];const track=req=>requests.push(req.url());page.on('request',track);
-   await page.locator('[data-contact-demo]').click();
-   assert.match(await page.locator('main [role=status]').innerText(),/Nothing was sent|未发送/);
-   page.off('request',track);assert.deepEqual(requests,[]);
+   assert.equal(await page.locator('main a[href="mailto:partners@reallyenglish.com"]').count(),1);
+   assert.equal(await page.locator('main form,main input').count(),0);
    if(width===390)await page.locator('main a[lang="zh-cn"]').click();
  }
  assert.deepEqual(external,[]);
- console.log('PASS: mobile Contact navigation, locale switch, no requests on demo action');
+ console.log('PASS: mobile Contact navigation, locale switch, direct contact details');
  console.log('PASS: desktop/mobile no overflow, all images load, mobile navigation and Escape, zero external requests or forms');
 }finally{await browser?.close();child.kill('SIGTERM');await Promise.race([new Promise(r=>child.once('exit',r)),delay(3000)]);if(child.exitCode===null)child.kill('SIGKILL');}

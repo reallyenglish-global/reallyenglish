@@ -23,7 +23,7 @@ try {
     assert.equal(doc('link[rel=canonical]').attr('href'),'https://www.reallyenglish.com'+path);
     assert.equal(doc('link[hreflang]').length,2);
     assert.equal(doc('form,input,textarea').length,0);
-    for(const other of [await request(path),await request(url,'127.0.0.1')])assert.doesNotMatch(other.body,/data-contact-demo/);
+    for(const other of [await request(path),await request(url,'127.0.0.1')])assert.doesNotMatch(other.body,/mailto:partners@reallyenglish/);
   }
   for(const title of ['Proven track record','What we do','How we do it']) assert.ok($('h2').toArray().some(e=>$(e).text()===title),`missing section: ${title}`);
   assert.match($('main').text(),/More than 1.8 million students/);
@@ -34,7 +34,7 @@ try {
   console.log('PASS: complete observed below-hero sections, eight tiles, app and five partners');
   if(process.env.MIRROR_TEST_STAGE!=='content'){
     assert.equal($('form').length,0);assert.equal($('input').length,0);
-    assert.ok($('button[disabled]').text().includes('Updates unavailable'),'visibly disabled newsletter');
+    assert.equal($('footer form, footer input, footer button').length,0,'no dummy subscription controls');
     assert.match($('footer').text(),/Company Reg. No. 16120581/);assert.match($('footer').text(),/VAT number: 369219369/);
     assert.match($('.nav-group').eq(1).text(),/Blended learning solution/);assert.equal($('.nav-group').eq(1).find('li li').length,3,'sector solutions has three nested destinations');assert.match($('.nav-group').eq(2).text(),/Our values/);
     for(const e of $('img,video,source,script[src],link[href]').toArray()){const value=$(e).attr('src')||$(e).attr('href');if(value)assert.ok(value.startsWith('/'),`nonlocal resource: ${value}`);}

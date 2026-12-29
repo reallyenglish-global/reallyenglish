@@ -1,6 +1,7 @@
 ---
 import {reviewSuffix} from '../lib/review';
 import {reviewMedia} from '../lib/review-media';
+const zh=!!Astro.props.chinese;
 const pack=reviewMedia(Astro.request);
 const suffix = reviewSuffix(Astro.request.headers.get('host') || '');
 import '../styles/reallyenglish-mirror.css';
@@ -10,15 +11,15 @@ import MirrorHomeSections from './MirrorHomeSections.astro';
 import MirrorTestimonials from './MirrorTestimonials.astro';
 ---
 <!doctype html>
-<html lang="en">
+<html lang={zh?'zh-cn':'en'}>
 <head>
  <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
- <meta name="description" content="Digital content and platform solutions for English language learning"/>
+ <meta name="description" content={zh?'英语学习数字内容与平台解决方案':'Digital content and platform solutions for English language learning'}/>
  <meta name="robots" content="noindex,nofollow"/>
- <title>ReallyEnglish — homepage review</title>
+ <title>ReallyEnglish — {zh?'英语学习解决方案':'English learning solutions'}</title>
 </head>
 <body class="re-mirror">
- <a class="skip-link" href="#main">Skip to content</a>
+ <a class="skip-link" href="#main">{zh?'跳至正文':'Skip to content'}</a>
  <MirrorHeader media={!!pack}/>
  <main id="main">
   <section class="hero" aria-labelledby="hero-title">
@@ -27,20 +28,21 @@ import MirrorTestimonials from './MirrorTestimonials.astro';
     <video class="hero-video" muted playsinline loop preload="none" aria-hidden="true" poster="/review-media/hero-poster.jpg" src="/review-media/hero-background.mp4"></video>
    </>}
    <div class="hero-shade"></div>
-   <div class="hero-copy"><h1 id="hero-title">Passionate about helping people communicate in English</h1><p>Digital content and platform solutions for English language learning</p><a class="trial-button" href={'/individual-org-direct' + suffix}>START A FREE TRIAL</a></div>
-   {pack ? <button type="button" class="motion-control">Play background</button> : <span class="preview-note">Preview · media omitted</span>}
+   <div class="hero-copy"><h1 id="hero-title">{zh?'帮助人们自信地用英语交流':'Passionate about helping people communicate in English'}</h1><p>{zh?'英语学习数字内容与平台解决方案':'Digital content and platform solutions for English language learning'}</p><a class="trial-button" href={(zh?'/zh-cn':'')+'/individual-org-direct' + suffix}>{zh?'免费试用':'START A FREE TRIAL'}</a></div>
+   {pack ? <button type="button" class="motion-control">{zh?'播放背景视频':'Play background'}</button> : null}
   </section>
   <MirrorTestimonials quotes={pack?.quotes}/>
-  <MirrorHomeSections media={!!pack}/>
+  <MirrorHomeSections zh={zh} media={!!pack}/>
  </main>
  <MirrorFooter/>
 <script>
  const video=document.querySelector<HTMLVideoElement>('video.hero-video');
  const button=document.querySelector<HTMLButtonElement>('.motion-control');
  if (video && button) {
+   const cn=document.documentElement.lang==='zh-cn';
    const play=()=>video.play().catch(()=>{});
-   video.addEventListener('play',()=>button.textContent='Pause background');
-   video.addEventListener('pause',()=>button.textContent='Play background');
+   video.addEventListener('play',()=>button.textContent=cn?'暂停背景视频':'Pause background');
+   video.addEventListener('pause',()=>button.textContent=cn?'播放背景视频':'Play background');
    button.onclick=()=>video.paused ? play() : video.pause();
    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) void play();
  }
