@@ -2,7 +2,16 @@
 import LeadForm from './LeadForm.astro';
 import {sanitizeContent} from '../../apps/cms/src/seed/content-contract';
 import '../styles/global.css';
-const {page} = Astro.props;
+import MirrorHeader from './MirrorHeader.astro';
+import MirrorFooter from './MirrorFooter.astro';
+import '../styles/reallyenglish-mirror.css';
+import type {SitePage} from '../lib/content';
+const {page}: {page: SitePage} = Astro.props;
+const publishedShell = /^localhost(?::\d+)?$/.test(Astro.request.headers.get('host') || '')
+  && process.env.RE_CMS_SHELL === '1' && process.env.CMS_CONTENT_MODE === 'published'
+  && process.env.CRM_MODE === 'demo';
+if (publishedShell) Astro.response.headers.set('Cache-Control','no-store');
+const localHref = (href: string) => href.replace(/^https:\/\/www\.reallyenglish\.com\//, '/');
 const html = sanitizeContent(page.contentHtml).replaceAll('href="https://www.reallyenglish.com/', 'href="/');
 ---
 <!doctype html>
@@ -10,6 +19,7 @@ const html = sanitizeContent(page.contentHtml).replaceAll('href="https://www.rea
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  {publishedShell && <meta name="robots" content="noindex,nofollow" />}
   <title>{page.title}</title>
   <meta name="description" content={page.description} />
   <meta property="og:title" content={page.title} />
@@ -19,11 +29,20 @@ const html = sanitizeContent(page.contentHtml).replaceAll('href="https://www.rea
   <link rel="canonical" href={page.canonical} />
   {page.alternates.map((alt) => <link rel="alternate" hreflang={alt.locale} href={`https://www.reallyenglish.com${alt.path}`} />)}
 </head>
-<body>
-  <header><a href="/">ReallyEnglish</a><nav aria-label="Main">{page.navigation.map((link) => <a href={link.href.replace('https://www.reallyenglish.com/','/')}>{link.text}</a>)}</nav></header>
+<body class:list={{'re-mirror':publishedShell, 'cms-review':publishedShell}}>
+  {publishedShell ? <MirrorHeader>
+    <Fragment slot="navigation">
+      {page.navigation.map(link => <a href={localHref(link.href)}>{link.text}</a>)}
+      {page.alternates.map(alt => <a href={alt.path} hreflang={alt.locale} lang={alt.locale}>{alt.locale}</a>)}
+    </Fragment>
+  </MirrorHeader> : <header><a href="/">ReallyEnglish</a><nav aria-label="Main">{page.navigation.map((link) => <a href={link.href.replace('https://www.reallyenglish.com/','/')}>{link.text}</a>)}</nav></header>}
   <main id="source-content" data-content-hash={page.contentHash} data-key={page.externalKey} set:html={html} />
+  {publishedShell ? <MirrorFooter>
+    <div class="section-inner" set:html={page.footer.html.replaceAll('href="https://www.reallyenglish.com/', 'href="/')} />
+  </MirrorFooter> : <>
   <section id="contact"><h2>Contact ReallyEnglish</h2><LeadForm brandSlug="reallyenglish" brandName="ReallyEnglish" /></section>
   <footer><div set:html={page.footer.html.replaceAll('href="https://www.reallyenglish.com/', 'href="/')} />Public-source prototype — editorial and production approval pending.</footer>
+  </>}
 </body>
 </html>
 <style is:global>
@@ -38,4 +57,8 @@ input,textarea {max-width:100%;min-width:0}
 #source-content ul {list-style:disc;padding-left:2rem} #source-content ol {list-style:decimal;padding-left:2rem}
 #source-content img {max-width:100%;height:auto} a {color:#135b4a;text-decoration:underline}
 #contact {max-width:42rem} table {display:block;overflow:auto} th,td {padding:.5rem;border:1px solid #ccc}
+.cms-review #source-content {width:min(100% - 3rem, 68rem);margin:2rem auto;overflow-x:auto}
+.cms-review .primary-nav {min-width:0;overflow:auto;white-space:nowrap;max-width:100%}
+.cms-review .primary-nav a {padding:.75rem;display:block}
+.cms-review .site-footer {overflow-wrap:anywhere}
 </style>

@@ -80,6 +80,15 @@ Do not treat these manifests as production deployment configuration. Before any 
 
 No production deployment is authorized by this prototype work. Production cluster changes, public cutover, domain changes, and live CRM credentials each require separate approval.
 
+## Local review with published Strapi content
+
+Use a disposable seeded CMS and the normal read-only published configuration.
+Set `RE_CMS_SHELL=1`, `CMS_CONTENT_MODE=published`, `CRM_MODE=demo` and bind the
+Astro server to loopback. Visit `http://localhost:4321/` without a mirror query.
+The shared header and footer display CMS navigation, language links and footer;
+this review omits the enquiry form. CMS pages keep their publication checks.
+This is distinct from the static mirror. Do not expose the review server.
+
 ## Manual commands
 
 ```sh
