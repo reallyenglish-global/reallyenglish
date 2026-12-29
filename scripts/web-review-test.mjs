@@ -65,6 +65,39 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           }
         }
       }
+      for(const [locale,trial,contact] of [['ms-my','Percubaan percuma','Hubungi kami'],['vi-vn','Dùng thử miễn phí','Liên hệ với chúng tôi']]) {
+        for(const [slug,title] of [['individual-org-direct',trial],['contact-reallyenglish',contact]]) {
+          const path=`/${locale}/${slug}`;
+          const response=await get(path);
+          const $=load(response.html);
+          assert.equal(response.status,expected?200:mode==='published'?503:404,path);
+          assert.equal($('body.re-mirror').length,Number(expected));
+          if(!expected)continue;
+          assert.equal($('html').attr('lang'),locale);
+          assert.equal($('h1').text(),title);
+          assert.equal($('meta[name=robots]').attr('content'),'noindex,nofollow');
+          assert.ok($('meta[name=description]').attr('content')?.includes('ReallyEnglish'));
+          assert.equal($('meta[property="og:title"]').attr('content'),$('title').text());
+          assert.equal($('link[hreflang],link[rel=canonical],form,input,iframe').length,0);
+          const schema=JSON.parse($('script[type="application/ld+json"]').text()||'null');
+          assert.equal(schema?.['@type'],title===trial?'WebPage':'ContactPage');
+          assert.equal(schema.inLanguage,locale);
+          assert.equal(schema.name,$('h1').text());
+          assert.equal(schema.description,$('meta[name=description]').attr('content'));
+          assert.equal(schema.publisher.name,'ReallyEnglish');
+          assert.equal($('.menu-toggle').text().trim(),locale==='vi-vn'?'☰ Trình đơn':'☰ Menu');
+          assert.equal($('.language a[lang=en]').attr('href'),'/'+slug);
+          assert.equal($('.language a[lang=zh-cn]').attr('href'),'/zh-cn/'+slug);
+          for(const lang of ['ms-my','vi-vn']) {
+            assert.equal($(`.language a[lang=${lang}]`).attr('href'),`/${lang}/${slug}`);
+            assert.equal(load((await get('/'+slug)).html)(`.language a[lang=${lang}]`).attr('href'),`/${lang}/${slug}`);
+          }
+          if(title===trial)assert.equal($('main .trial-button').attr('href'),`/${locale}/contact-reallyenglish`);
+          else assert.equal($('main a[href^="mailto:"],main a[href^="tel:"]').length,2);
+          assert.equal((await get(path,'www.reallyenglish.com')).status,404);
+        }
+      }
+      for(const path of ['/ms-my/not-translated','/vi-vn/our-values'])assert.equal((await get(path)).status,mode==='published'?503:404);
       const media='/review-media/hero-background.mp4';
       assert.equal((await get(media)).status,expected && pack ? 200 : 404);
       if (expected && pack) {

@@ -22,12 +22,14 @@ const lang=path==='/practical-english-starter'?'en':path==='/zh-cn/practical-eng
 const course=lang && reviewCourses(Astro.request)?.courses[lang];
 import ReallyenglishMirror from '../components/ReallyenglishMirror.astro';
 import MirrorTrial from '../components/MirrorTrial.astro';
+import {pilotRoute} from '../lib/enquiry-locales';
+const pilot=pilotRoute(host,path);
 const homeZh=showMirror(host,Astro.url) && (path==='/zh-cn'||path==='/zh-cn/');
 const trialZh=showMirror(host,Astro.url) && path==='/zh-cn/individual-org-direct';
 const contactPreview = showMirror(host, Astro.url)
   && ['/contact-reallyenglish','/zh-cn/contact-reallyenglish'].includes(path);
-const page = homeZh || trialZh || resource || about || solution || entry || course || contactPreview ? null : await loadCmsPage(host, path);
+const page = pilot || homeZh || trialZh || resource || about || solution || entry || course || contactPreview ? null : await loadCmsPage(host, path);
 if (page instanceof Response) return page;
-if (!page && !homeZh && !trialZh && !resource && !about && !solution && !entry && !course && !contactPreview) return new Response('Not found', {status:404});
+if (!page && !pilot && !homeZh && !trialZh && !resource && !about && !solution && !entry && !course && !contactPreview) return new Response('Not found', {status:404});
 ---
-{homeZh ? <ReallyenglishMirror chinese/> : trialZh ? <MirrorTrial chinese/> : resource ? <MirrorResources resource={resource}/> : about ? <MirrorAbout page={about}/> : solution ? <MirrorSolution solution={solution}/> : entry ? <MirrorCourse course={entry} lang={entry.chinese?'zh-cn':entry.locale} catalogue/> : course ? <MirrorCourse course={course} lang={lang}/> : page ? <CmsPage page={page} /> : <MirrorContact chinese={path.startsWith('/zh-cn/')} />}
+{pilot ? (pilot.page==='trial' ? <MirrorTrial locale={pilot.locale}/> : <MirrorContact locale={pilot.locale}/>) : homeZh ? <ReallyenglishMirror chinese/> : trialZh ? <MirrorTrial chinese/> : resource ? <MirrorResources resource={resource}/> : about ? <MirrorAbout page={about}/> : solution ? <MirrorSolution solution={solution}/> : entry ? <MirrorCourse course={entry} lang={entry.chinese?'zh-cn':entry.locale} catalogue/> : course ? <MirrorCourse course={course} lang={lang}/> : page ? <CmsPage page={page} /> : <MirrorContact chinese={path.startsWith('/zh-cn/')} />}

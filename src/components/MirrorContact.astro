@@ -4,9 +4,12 @@ const suffix = reviewSuffix(Astro.request.headers.get('host') || '');
 import '../styles/reallyenglish-mirror.css';
 import MirrorHeader from './MirrorHeader.astro';
 import MirrorFooter from './MirrorFooter.astro';
-const {chinese} = Astro.props;
-const lang = chinese ? 'zh-cn' : 'en';
-const title = chinese ? '联系我们' : 'Contact us';
+import MirrorEnquiryHead from './MirrorEnquiryHead.astro';
+import {enquiryText,type EnquiryLocale} from '../lib/enquiry-locales';
+const lang:EnquiryLocale=Astro.props.locale ?? (Astro.props.chinese?'zh-cn':'en');
+const chinese=lang==='zh-cn';
+const copy=enquiryText[lang];
+const paired=chinese || lang==='en';
 const en = '/contact-reallyenglish';
 const zh = '/zh-cn' + en;
 const origin = 'https://www.reallyenglish.com';
@@ -15,19 +18,19 @@ const origin = 'https://www.reallyenglish.com';
 <html lang={lang}>
 <head>
   <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>{title}</title><meta name="robots" content="noindex,nofollow"/>
+  <MirrorEnquiryHead locale={lang} page="contact"/>
   {suffix && <link rel="canonical" href={origin + Astro.url.pathname}/>}
-  <link rel="alternate" hreflang="en" href={origin + en}/>
-  <link rel="alternate" hreflang="zh-cn" href={origin + zh}/>
+  {paired && <><link rel="alternate" hreflang="en" href={origin + en}/>
+  <link rel="alternate" hreflang="zh-cn" href={origin + zh}/></>}
 </head>
 <body class="re-mirror">
-  <a class="skip-link" href="#main">{chinese ? '跳至正文' : 'Skip to content'}</a>
+  <a class="skip-link" href="#main">{copy.skip}</a>
   <MirrorHeader contactLocale={lang}/>
   <main id="main">
-    <a lang={chinese ? 'en' : 'zh-cn'} href={(chinese ? en : zh) + suffix}>{chinese ? 'English' : '简体中文'}</a>
-    <h1>{title}</h1>
+    {paired && <a lang={chinese ? 'en' : 'zh-cn'} href={(chinese ? en : zh) + suffix}>{chinese ? 'English' : '简体中文'}</a>}
+    <h1>{copy.contact}</h1>
     <section>
-      <p>{chinese?'如需咨询课程或安排试用，请通过以下方式联系我们。':'For course enquiries or a free trial, contact us by email or phone.'}</p>
+      <p>{copy.details}</p>
       <p><a href="mailto:partners@reallyenglish.com">partners@reallyenglish.com</a></p>
       <p><a href="tel:+442071830470">+44 (0) 20 7183 0470</a></p>
     </section>

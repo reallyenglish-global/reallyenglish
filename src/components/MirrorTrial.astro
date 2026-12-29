@@ -4,18 +4,23 @@ const suffix = reviewSuffix(Astro.request.headers.get('host') || '');
 import '../styles/reallyenglish-mirror.css';
 import MirrorHeader from './MirrorHeader.astro';
 import MirrorFooter from './MirrorFooter.astro';
-const zh=Astro.props.chinese;
-const title=zh?'免费试用':'START A FREE TRIAL';
+import MirrorEnquiryHead from './MirrorEnquiryHead.astro';
+import {enquiryText,enquiryPath,type EnquiryLocale} from '../lib/enquiry-locales';
+const lang:EnquiryLocale=Astro.props.locale ?? (Astro.props.chinese?'zh-cn':'en');
+const copy=enquiryText[lang];
 ---
 <!doctype html>
-<html lang={zh?'zh-cn':'en'}>
-<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="robots" content="noindex,nofollow" /><title>{title} | ReallyEnglish</title></head>
+<html lang={lang}>
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <MirrorEnquiryHead locale={lang} page="trial"/>
+</head>
 <body class="re-mirror">
   <MirrorHeader/>
   <main class="review-placeholder" style="min-height:55vh;display:grid;align-content:center;text-align:center">
-    <h1>{title}</h1>
-    <p>{zh?'如需安排试用，请联系我们。':'Contact us to arrange a free trial.'}</p>
-    <p><a class="trial-button" href={(zh?'/zh-cn':'')+'/contact-reallyenglish'+suffix}>{zh?'联系我们':'Contact us'}</a></p>
+    <h1>{copy.trial}</h1>
+    <p>{copy.request}</p>
+    <p><a class="trial-button" href={enquiryPath(lang,'contact')+suffix}>{copy.contact}</a></p>
   </main>
   <MirrorFooter/>
 </body>

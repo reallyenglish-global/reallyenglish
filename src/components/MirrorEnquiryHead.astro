@@ -1,0 +1,21 @@
+---
+import {enquiryText,type EnquiryLocale} from '../lib/enquiry-locales';
+interface Props {locale: EnquiryLocale; page: 'trial'|'contact'}
+const {locale,page}=Astro.props;
+const copy=enquiryText[locale];
+const title=`${copy[page]} | ReallyEnglish`;
+const description=`ReallyEnglish — ${page==='trial'?copy.request:copy.details}`;
+const schema={
+  '@context':'https://schema.org',
+  '@type':page==='trial'?'WebPage':'ContactPage',
+  name:copy[page], description, inLanguage:locale,
+  publisher:{'@type':'Organization',name:'ReallyEnglish'},
+};
+---
+<script type="application/ld+json" is:inline set:html={JSON.stringify(schema).replace(/</g,'\\u003c')}></script>
+<title>{title}</title>
+<meta name="description" content={description}/>
+<meta name="robots" content="noindex,nofollow"/>
+<meta property="og:title" content={title}/>
+<meta property="og:description" content={description}/>
+<meta property="og:locale" content={locale==='en'?'en_GB':locale.slice(0,2)+'_'+locale.slice(3).toUpperCase()}/>

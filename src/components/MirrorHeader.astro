@@ -20,6 +20,11 @@ const trial=Astro.url.pathname.endsWith('/individual-org-direct');
 const target=singleLanguage ? '/' : caseIndex ? caseEn : entry?.en || (trial?'/individual-org-direct':courseLocale?'/practical-english-starter':contactLocale?'/contact-reallyenglish':'/');
 const zhTarget=caseIndex ? caseZh : entry?.zh || (target==='/'?'/zh-cn':'/zh-cn'+target);
 const starterPath=(chinese?'/zh-cn':'')+'/practical-english-starter';
+import {enquiryPath,enquiryText,pilotLocales,pilotRoute} from '../lib/enquiry-locales';
+const pilot=pilotRoute(Astro.request.headers.get('host')||'',Astro.url.pathname);
+const pilotText=pilot && enquiryText[pilot.locale];
+const language=enquiryText[pilot?.locale ?? (chinese?'zh-cn':'en')];
+const enquiryPage=trial?'trial':contactLocale?'contact':null;
 const published = Astro.slots.has('navigation');
 const groups = [
  {label:'COURSES',links:['English for Cabin Crew','English for Hospitality','Practical English, New edition','Practical English Starter','TOEFL ITP® Practice tests','Academic English','Business Speaking','IELTS Preparation','Tracker for the TOEIC','Kickoff for the TOEIC','Writing for Business','Need to Read','Wordmine 2']},
@@ -29,10 +34,15 @@ const groups = [
 ];
 ---
 <header class="site-header">
- <a class="brand" href={published ? '/' : (chinese?'/zh-cn':'/') + suffix} aria-label="Reallyenglish home">{(Astro.props.media || reviewMedia(Astro.request)) ? <img src="/review-media/reallyenglish-logo.png" alt="Reallyenglish"/> : <strong>Reallyenglish</strong>}</a>
- <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav"><span aria-hidden="true">☰</span> Menu</button>
- <nav id="primary-nav" class="primary-nav" aria-label="Main navigation">
+ <a class="brand" href={published ? '/' : (chinese?'/zh-cn':'/') + suffix} aria-label={pilotText?.home ?? 'Reallyenglish home'}>{(Astro.props.media || reviewMedia(Astro.request)) ? <img src="/review-media/reallyenglish-logo.png" alt="Reallyenglish"/> : <strong>Reallyenglish</strong>}</a>
+ <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav"><span aria-hidden="true">☰</span> {pilotText?.menu ?? 'Menu'}</button>
+ <nav id="primary-nav" class="primary-nav" aria-label={pilotText?.nav ?? 'Main navigation'}>
  <slot name="navigation">
+ {pilot ? <>
+   <a href="/" hreflang="en">{pilotText?.home}</a>
+   <a href={enquiryPath(pilot.locale,'trial')}>{language.trial}</a>
+   <a class="contact-link" href={enquiryPath(pilot.locale,'contact')}>{language.contact}</a>
+ </> : <>
  {groups.map(group=><details class="nav-group"><summary>{chinese && group.label==='COURSES'?'课程':chinese && solutions && group.label==='SOLUTIONS'?'解决方案':chinese && about && group.label==='ABOUT US'?'关于我们':chinese && resources && group.label==='RESOURCES'?'资源':group.label}</summary><div class="dropdown"><ul>{group.links.map(link=>{
   const item=catalogue?.menu.get(link) ?? solutions?.menu.get(link) ?? about?.menu.get(link) ?? resources?.menu.get(link);
   return <li>{item ? <a href={chinese?item.zh:item.en}>{chinese?item.name:link}</a> : solutions && link==='Sector solutions' ? <strong>{chinese?'行业解决方案':link}</strong> : starter && link==='Practical English Starter' ? <a href={starterPath}>{starter.courses[chinese?'zh-cn':'en'].title}</a> : <span>{link}</span>}{link==='Sector solutions'&&<ul class="sector-destinations">{['Corporates','Private Language Schools','Universities'].map(sector=>{
@@ -40,17 +50,19 @@ const groups = [
     return <li>{page ? <a href={chinese?page.zh:page.en}>{chinese?page.name:sector}</a> : <span>{sector}</span>}</li>
   })}</ul>}</li>})}</ul></div></details>)}
  <a class="contact-link" href={chinese?'/zh-cn/contact-reallyenglish' + suffix:'/contact-reallyenglish' + suffix}>{chinese?'联系我们':'CONTACT US'}</a>
+ </>}
  </slot>
  </nav>
  { !published && <>
- <details class="language"><summary aria-label={chinese?'切换语言':'Language'}>{chinese?'中文':'EN'} ▾</summary>
+ <details class="language"><summary aria-label={language.language}>{language.short} ▾</summary>
   <div class="dropdown language-menu">
    <a lang="en" href={target + suffix}>{singleLanguage?'English homepage':'English'}</a>
    <a lang="pt" href="https://www.reallyenglish.com/pt/" rel="noreferrer">Português ↗</a>
    <a lang="zh-cn" href={zhTarget + suffix}>{singleLanguage?'简体中文首页':'简体中文'}</a>
+   {!suffix && enquiryPage && pilotLocales.map(locale=><a lang={locale} href={enquiryPath(locale,enquiryPage)}>{enquiryText[locale].name}</a>)}
   </div>
  </details>
- <a class="trial-button header-trial" href={(chinese?'/zh-cn':'')+'/individual-org-direct'+suffix}>{chinese?'免费试用':'START A FREE TRIAL'}</a>
+ <a class="trial-button header-trial" href={enquiryPath(pilot?.locale ?? (chinese?'zh-cn':'en'),'trial')+suffix}>{language.trial}</a>
  </>}
 </header>
 <style>
