@@ -2,12 +2,14 @@
 import {reviewSuffix} from '../lib/review';
 const suffix = reviewSuffix(Astro.request.headers.get('host') || '');
 import {reviewCourses,reviewMedia} from '../lib/review-media';
+import {reviewSolutions} from '../lib/solutions';
+const solutions=reviewSolutions(Astro.request);
 const {contactLocale,courseLocale} = Astro.props;
 const chinese=(courseLocale || contactLocale)==='zh-cn';
 const starter=reviewCourses(Astro.request);
 import {reviewCatalogue} from '../lib/catalogue';
 const catalogue=reviewCatalogue(Astro.request);
-const entry=catalogue?.pages.get(Astro.url.pathname);
+const entry=catalogue?.pages.get(Astro.url.pathname) ?? solutions?.pages.get(Astro.url.pathname);
 const target=entry?.en || (courseLocale?'/practical-english-starter':contactLocale?'/contact-reallyenglish':'');
 const starterPath=(chinese?'/zh-cn':'')+'/practical-english-starter';
 const published = Astro.slots.has('navigation');
@@ -23,9 +25,12 @@ const groups = [
  <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav"><span aria-hidden="true">☰</span> Menu</button>
  <nav id="primary-nav" class="primary-nav" aria-label="Main navigation">
  <slot name="navigation">
- {groups.map(group=><details class="nav-group"><summary>{chinese && group.label==='COURSES'?'课程':group.label}</summary><div class="dropdown"><ul>{group.links.map(link=>{
-  const item=catalogue?.menu.get(link);
-  return <li>{item ? <a href={chinese?item.zh:item.en}>{chinese?item.name:link}</a> : starter && link==='Practical English Starter' ? <a href={starterPath}>{starter.courses[chinese?'zh-cn':'en'].title}</a> : <a href="#review-only" aria-label={`${link} (review only; not implemented)`}>{link}</a>}{link==='Sector solutions'&&<ul class="sector-destinations">{['Corporates','Private Language Schools','Universities'].map(sector=><li><a href="#review-only" aria-label={`${sector} (review only; not implemented)`}>{sector}</a></li>)}</ul>}</li>})}</ul><p>Some destinations are unavailable in this preview</p></div></details>)}
+ {groups.map(group=><details class="nav-group"><summary>{chinese && group.label==='COURSES'?'课程':chinese && solutions && group.label==='SOLUTIONS'?'解决方案':group.label}</summary><div class="dropdown"><ul>{group.links.map(link=>{
+  const item=catalogue?.menu.get(link) ?? solutions?.menu.get(link);
+  return <li>{item ? <a href={chinese?item.zh:item.en}>{chinese?item.name:link}</a> : solutions && link==='Sector solutions' ? <strong>{chinese?'行业解决方案':link}</strong> : starter && link==='Practical English Starter' ? <a href={starterPath}>{starter.courses[chinese?'zh-cn':'en'].title}</a> : <a href="#review-only" aria-label={`${link} (review only; not implemented)`}>{link}</a>}{link==='Sector solutions'&&<ul class="sector-destinations">{['Corporates','Private Language Schools','Universities'].map(sector=>{
+    const page=solutions?.menu.get(sector);
+    return <li>{page ? <a href={chinese?page.zh:page.en}>{chinese?page.name:sector}</a> : <a href="#review-only" aria-label={`${sector} (review only; not implemented)`}>{sector}</a>}</li>
+  })}</ul>}</li>})}</ul>{!(solutions && group.label==='SOLUTIONS') && <p>Some destinations are unavailable in this preview</p>}</div></details>)}
  <a class="contact-link" href={chinese?'/zh-cn/contact-reallyenglish' + suffix:'/contact-reallyenglish' + suffix}>{chinese?'联系我们':'CONTACT US'}</a>
  </slot>
  </nav>
