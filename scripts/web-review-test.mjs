@@ -10,10 +10,11 @@ import {join} from 'node:path';
 import {courseRoutes} from '../src/lib/course-routes.mjs';
 import {solutions,solutionFiles} from '../src/lib/solution-routes.mjs';
 import {aboutRoutes,aboutFiles,teamSizes} from '../src/lib/about-routes.mjs';
+import {articles,indexes,resourceFiles,caseEn,caseZh} from '../src/lib/resource-routes.mjs';
 const host='web.reallyenglish.com';
-async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,validSolutions=true,validAbout=true) {
+async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,validSolutions=true,validAbout=true,validResources=true) {
   const server=spawn(process.execPath,['dist/server/entry.mjs'],{env:{...process.env,RE_MIRROR_PREVIEW:'',PUBLIC_CONTENT_MANIFEST:'scripts/redirect-fixture.json',
-    RE_REVIEW_ABOUT:pack,RE_REVIEW_SOLUTIONS:pack,RE_REVIEW_CATALOGUE:catalogue,RE_REVIEW_MEDIA:pack,RE_REVIEW_COURSE:pack,PORT:'0',HOST:'127.0.0.1',CMS_CONTENT_MODE:mode,CRM_MODE:crm,CMS_API_URL:'',
+    RE_REVIEW_RESOURCES:pack,RE_REVIEW_ABOUT:pack,RE_REVIEW_SOLUTIONS:pack,RE_REVIEW_CATALOGUE:catalogue,RE_REVIEW_MEDIA:pack,RE_REVIEW_COURSE:pack,PORT:'0',HOST:'127.0.0.1',CMS_CONTENT_MODE:mode,CRM_MODE:crm,CMS_API_URL:'',
     BRAND_HOST_MAP:JSON.stringify({[host]:brand,'www.reallyenglish.com':'reallyenglish'})},stdio:['ignore','pipe','inherit']});
   const exit=once(server,'exit');
   const timeout=setTimeout(()=>server.kill('SIGKILL'),20000);
@@ -163,6 +164,29 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
       assert.equal((await get('/review-media/about.json')).status,404);
       assert.equal((await get('/review-media/about-team-zh-13.webp')).status,showAbout?200:404);
       assert.equal((await get('/review-media/about-team-zh-13.webp','www.reallyenglish.com')).status,404);
+      const hasResources=expected && !!pack && validResources;
+      for(const path of [caseEn,'/blog']) assert.equal(menu(`nav a[href="${path}"]`).length,Number(hasResources));
+      for(const path of [...indexes,...articles.map(row=>row[1])]){
+        const {status,html}=await get(path);
+        const $=load(html);
+        assert.equal($('main[data-resource]').length,Number(hasResources),path);
+        if(!hasResources) continue;
+        assert.equal(status,200);
+        assert.equal($('form,iframe,main b').length,0);
+        assert.equal($('meta[name=robots]').attr('content'),'noindex,nofollow');
+        assert.equal($('link[rel=canonical]').attr('href'),'https://www.reallyenglish.com'+(path==='/blog/page/1'?'/blog':path));
+        if(!indexes.includes(path)) assert.equal($('main h1').text(),'<b>Headline</b>');
+        if(path===caseEn || path===caseZh){
+          assert.equal($('.language a[lang="zh-cn"]').attr('href'),caseZh);
+          assert.equal($('.language a[lang="en"]').attr('href'),caseEn);
+        }else assert.equal($('link[hreflang],.language').length,0);
+      }
+      for(const file of ['resources.json','resource-post0.webp']){
+        const path='/review-media/'+file;
+        assert.equal((await get(path)).status,hasResources && file.endsWith('.webp')?200:404);
+        assert.equal((await get(path,'www.reallyenglish.com')).status,404);
+      }
+      assert.equal((await get('/blog','www.reallyenglish.com')).html.includes('data-resource'),false);
       const production=await get('/?mirror-preview=1','www.reallyenglish.com');
       assert.equal(production.status,mode==='published'?503:200);
       assert.equal(load(production.html)('body.re-mirror').length,0);
@@ -182,6 +206,13 @@ try {
   const sample=title=>({title,overview:'Overview',facts:['<b>lesson</b>'],features:'Features',items:['Item'],about:'About',paragraphs:['Example']});
   await writeFile(join(dir,'starter.json'),JSON.stringify({en:sample('Sample'),'zh-cn':sample('示例')}));
   const sampleSection={title:'Section',body:['Sample']};
+  const intro={title:'Case studies',sub:'Examples'};
+  const resources={cases:intro,china:intro};
+  for(const [id,,,n] of articles){
+    resources[id]={title:'<b>Headline</b>',summary:'Example',category:'Example',rows:[['text','<b>Example</b>'],...Array.from({length:n},(_,i)=>['image',String(i)])]};
+  }
+  for(const name of resourceFiles) await writeFile(join(dir,name),'fixture');
+  await writeFile(join(dir,'resources.json'),JSON.stringify(resources));
   const about={};
   for(const [key] of aboutRoutes){
     about[key]={};
@@ -219,6 +250,11 @@ try {
   await check('demo','demo','reallyenglish',true,dir,dir,true,true,false);
   about.voices.zh.groups[0].push('Attribution');
   await writeFile(join(dir,'about.json'),JSON.stringify(about));
+  resources.post0.rows.push(['image','../unlisted']);
+  await writeFile(join(dir,'resources.json'),JSON.stringify(resources));
+  await check('demo','demo','reallyenglish',true,dir,dir,true,true,true,false);
+  resources.post0.rows.pop();
+  await writeFile(join(dir,'resources.json'),JSON.stringify(resources));
   book.cabin.zh.image='../outside';
   await writeFile(join(dir,'catalogue.json'),JSON.stringify(book));
   await check('demo','demo','reallyenglish',true,dir,dir,false);

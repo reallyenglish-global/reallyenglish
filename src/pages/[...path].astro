@@ -12,6 +12,9 @@ import {reviewSolutions} from '../lib/solutions';
 import MirrorSolution from '../components/MirrorSolution.astro';
 import {reviewAbout} from '../lib/about';
 import MirrorAbout from '../components/MirrorAbout.astro';
+import {resourcePage} from '../lib/resources';
+import MirrorResources from '../components/MirrorResources.astro';
+const resource=resourcePage(Astro.request,path);
 const about=reviewAbout(Astro.request)?.pages.get(path);
 const solution=reviewSolutions(Astro.request)?.pages.get(path);
 const entry=reviewCatalogue(Astro.request)?.pages.get(path);
@@ -19,8 +22,8 @@ const lang=path==='/practical-english-starter'?'en':path==='/zh-cn/practical-eng
 const course=lang && reviewCourses(Astro.request)?.courses[lang];
 const contactPreview = showMirror(host, Astro.url)
   && ['/contact-reallyenglish','/zh-cn/contact-reallyenglish'].includes(path);
-const page = about || solution || entry || course || contactPreview ? null : await loadCmsPage(host, path);
+const page = resource || about || solution || entry || course || contactPreview ? null : await loadCmsPage(host, path);
 if (page instanceof Response) return page;
-if (!page && !about && !solution && !entry && !course && !contactPreview) return new Response('Not found', {status:404});
+if (!page && !resource && !about && !solution && !entry && !course && !contactPreview) return new Response('Not found', {status:404});
 ---
-{about ? <MirrorAbout page={about}/> : solution ? <MirrorSolution solution={solution}/> : entry ? <MirrorCourse course={entry} lang={entry.chinese?'zh-cn':entry.locale} catalogue/> : course ? <MirrorCourse course={course} lang={lang}/> : page ? <CmsPage page={page} /> : <MirrorContact chinese={path.startsWith('/zh-cn/')} />}
+{resource ? <MirrorResources resource={resource}/> : about ? <MirrorAbout page={about}/> : solution ? <MirrorSolution solution={solution}/> : entry ? <MirrorCourse course={entry} lang={entry.chinese?'zh-cn':entry.locale} catalogue/> : course ? <MirrorCourse course={course} lang={lang}/> : page ? <CmsPage page={page} /> : <MirrorContact chinese={path.startsWith('/zh-cn/')} />}

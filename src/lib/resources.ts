@@ -1,0 +1,46 @@
+import {lstatSync,readFileSync} from 'node:fs';
+import {isAbsolute,join} from 'node:path';
+import {isWebReview} from './review';
+import {articles,caseEn,caseZh,indexes,resourceFiles} from './resource-routes.mjs';
+
+type Article={id:string;path:string;group:string;title:string;summary:string;detail?:string;category:string;rows:[string,string][]};
+type Intro={title:string;sub:string};
+const text=(v:unknown)=>typeof v==='string' && v.trim().length>0;
+function open(dir:string){
+  if(!isAbsolute(dir)) return;
+  try {
+    for(const file of [...resourceFiles,'resources.json']){
+      const stat=lstatSync(join(dir,file));
+      if(!stat.isFile() || !stat.size || stat.size>2*1024*1024) return;
+    }
+    const data=JSON.parse(readFileSync(join(dir,'resources.json'),'utf8'));
+    const cases:Intro=data.cases,china:Intro=data.china;
+    if(![cases.title,cases.sub,china.title,china.sub].every(text)) return;
+    const stories=new Map<string,Article>();
+    for(const [id,path,group,images] of articles){
+      const {title,summary,category,rows,detail}=data[id];
+      if(![title,summary,category].every(text) || !Array.isArray(rows) || !rows.length) return;
+      let count=0;
+      for(const row of rows){
+        if(!Array.isArray(row) || row.length!==2 || !text(row[1])) return;
+        if(row[0]==='image'){
+          if(row[1]!==String(count++)) return;
+        }else if(!['text','heading','item'].includes(row[0])) return;
+      }
+      if((detail!==undefined && typeof detail!=='string') || count!==images || count===rows.length) return;
+      stories.set(path,{id,path,group,title,summary,category,rows,detail});
+    }
+    const menu=new Map([
+      ['Case studies',{en:caseEn,zh:caseZh,name:china.title}],
+      ['Blog',{en:'/blog',zh:'/blog',name:'博客（英文）'}],
+    ]);
+    return {dir,cases,china,stories,menu};
+  } catch {return;}
+}
+const pack=open(process.env.RE_REVIEW_RESOURCES || '');
+export const reviewResources=(request:Request)=>isWebReview(request.headers.get('host') || '') ? pack : undefined;
+export function resourcePage(request:Request,path:string){
+  const data=reviewResources(request);
+  if(!data || (!indexes.includes(path) && !data.stories.has(path))) return;
+  return {path,data};
+}
