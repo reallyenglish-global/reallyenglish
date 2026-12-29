@@ -1,0 +1,97 @@
+---
+import MirrorHeader from './MirrorHeader.astro';
+import MirrorFooter from './MirrorFooter.astro';
+import type {resourcePage} from '../lib/resources';
+import {caseEn,caseZh,blogPages} from '../lib/resource-routes.mjs';
+import '../styles/reallyenglish-mirror.css';
+interface Props { resource:NonNullable<ReturnType<typeof resourcePage>> }
+const {path,data}=Astro.props.resource;
+const cn=path.startsWith('/zh-cn/');
+const lang=cn?'zh-cn':'en';
+const blog=path.startsWith('/blog');
+const group=blog?'blog':cn?'china':'cases';
+const index=blog?'/blog':cn?caseZh:caseEn;
+const story=data.stories.get(path);
+const list=[...data.stories.values()].filter(s=>s.group===group);
+const page=Math.max(0,blogPages.indexOf(path));
+const all=path==='/blog/all';
+const cards=blog && !all ? list.slice(page*10,page*10+10) : list;
+const intro=cn?data.china:data.cases;
+const title=blog?'Reallyenglish Blog':intro.title;
+const origin='https://www.reallyenglish.com';
+const image=(id:string)=>`/review-media/resource-${id}.webp`;
+const canonical=path==='/blog/page/1'?'/blog':path;
+const paired=!blog && !story;
+---
+<!doctype html>
+<html lang={lang}>
+<head>
+  <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>{story?.title || title}{blog && !story && !all ? ` · ${page+1}`:''} | Reallyenglish</title>
+  <meta name="robots" content="noindex,nofollow"/>
+  <link rel="canonical" href={origin+canonical}/>
+  {paired && <><link rel="alternate" hreflang="en" href={origin+caseEn}/><link rel="alternate" hreflang="zh-cn" href={origin+caseZh}/></>}
+</head>
+<body class="re-mirror">
+  <a class="skip-link" href="#main">{cn?'跳至正文':'Skip to content'}</a>
+  <MirrorHeader courseLocale={lang} singleLanguage={!paired}/>
+  <main id="main" data-resource={group}>
+    {story ? <article class="story">
+      <a href={index}>← {title}</a>
+      <h1>{story.title}</h1><p class="meta">{story.category}</p>
+      <img src={image(story.id)} alt=""/>
+      {story.rows.map(([kind,line])=>kind==='heading'?<h2>{line}</h2>:
+        kind==='image'?<img src={image(story.id+'-'+line)} alt="" loading="lazy"/>:
+        <p>{kind==='item'?'• ':''}{line}</p>)}
+      <a href={index}>← {title}</a>
+    </article> : <>
+      {blog ? <h1 class="blog-title">{title}</h1> : <div class="banner">
+        <img src={image(group)} alt=""/><h1>{title}</h1><p>{intro.sub}</p>
+      </div>}
+      <div class:list={['layout',{blog}]}>
+        <div class:list={['cards',{cases:!blog}]}>
+          {cards.map(card=><article>
+            {!blog && <div class="cover"><img loading="lazy" src={image(card.id)} alt=""/><strong>{card.category}</strong></div>}
+            <h2><a href={card.path}>{blog?card.title:card.summary}</a></h2>
+            {!blog && card.detail && <p class="description">{card.detail}</p>}
+            {blog && <><p class="meta">{card.category}</p><img loading="lazy" src={image(card.id)} alt=""/><p>{card.summary}</p></>}
+            <a class="read" href={card.path} aria-label={card.title}>{blog?'Continue reading':cn?'阅读更多':'Read more'} →</a>
+          </article>)}
+        </div>
+        {blog && <aside><h2>Recent posts</h2>{list.slice(0,4).map(post=><a href={post.path}>{post.title}</a>)}</aside>}
+      </div>
+      {blog && <nav class="pages" aria-label="Blog pages">
+        {blogPages.map((url,i)=><a href={url} aria-current={url===canonical?'page':undefined}>{i+1}</a>)}
+        <a href="/blog/all" aria-current={all?'page':undefined}>All posts</a>
+      </nav>}
+    </>}
+    <div class="end"><a class="trial-button contact" href={(cn?'/zh-cn':'')+'/contact-reallyenglish'}>{cn?'联系我们':'Contact us'}</a></div>
+  </main>
+  <MirrorFooter/>
+</body>
+</html>
+<style>
+  main{overflow-wrap:anywhere;line-height:1.7;font-size:17px}
+  h1,h2{line-height:1.25;font-weight:700;margin:20px 0}
+  h1{font-size:clamp(30px,4vw,50px)}h2{font-size:clamp(22px,2vw,29px)}
+  img{display:block;width:100%;height:auto}
+  p{margin:16px 0}main a:not(.contact){color:#5941a4;text-decoration:none}main a:hover{text-decoration:underline}
+  .banner,.cover{position:relative;isolation:isolate;display:grid;place-content:center;background:#104732;min-height:clamp(260px,42vw,630px);text-align:center;padding:34px;color:white}
+  .banner img,.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;opacity:.86}
+  .banner p{font-size:clamp(18px,2vw,25px);font-weight:bold;max-width:730px;margin:0 auto}
+  .cover{min-height:150px;font-size:26px}
+  .layout,.blog-title{max-width:1070px;width:88%;margin:56px auto}
+  .blog,.cases{display:grid;gap:32px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cases article{text-align:center;background:#f4f4f4;padding-bottom:26px}
+  .description{padding:0 24px}
+  .cases h2{padding:0 24px;font-size:20px;line-height:1.45}.cases h2 a{color:#222}
+  .blog{grid-template-columns:minmax(0,1fr) 270px;align-items:start}
+  .blog article{border-bottom:1px solid #ddd;padding-bottom:44px;margin-bottom:44px}
+  .blog .read{display:inline-block;border-radius:30px;background:#197b44;color:white;padding:10px 24px}
+  aside{background:#f6f6f6;padding:22px}aside a{display:block;padding:18px 0;border-top:1px solid #ddd}
+  .end,.pages{display:flex;justify-content:center;gap:12px;margin:40px auto}
+  .pages a{padding:10px 16px;border:1px solid #ddd;border-radius:24px}.pages a[aria-current]{color:white;background:#5941a4}
+  .story{max-width:780px;width:88%;margin:60px auto}.story img{margin:24px auto;max-height:540px;object-fit:contain}
+  .meta{font-size:15px;color:#555}
+  @media(max-width:760px){.blog,.cases{grid-template-columns:1fr}.banner{min-height:52vh}.layout,.blog-title{margin:32px auto}}
+</style>

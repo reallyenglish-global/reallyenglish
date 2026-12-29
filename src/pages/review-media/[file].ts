@@ -1,4 +1,6 @@
 import type {APIRoute} from 'astro';
+import {reviewResources} from '../../lib/resources';
+import {resourceFiles} from '../../lib/resource-routes.mjs';
 import {reviewAbout} from '../../lib/about';
 import {aboutFiles} from '../../lib/about-routes.mjs';
 import {reviewSolutions} from '../../lib/solutions';
@@ -14,7 +16,7 @@ const missing=()=>new Response(null,{status:404,headers:{'Cache-Control':'no-sto
 export const GET:APIRoute=async ({params,request})=>{
   const file=params.file || '';
   const catalogue=reviewCatalogue(request);
-  const pack=aboutFiles.includes(file) ? reviewAbout(request) : solutionFiles.includes(file) ? reviewSolutions(request) : catalogue?.images.has(file) ? catalogue : courseFiles.includes(file) ? reviewCourses(request) : files.includes(file) ? reviewMedia(request) : undefined;
+  const pack=resourceFiles.includes(file) ? reviewResources(request) : aboutFiles.includes(file) ? reviewAbout(request) : solutionFiles.includes(file) ? reviewSolutions(request) : catalogue?.images.has(file) ? catalogue : courseFiles.includes(file) ? reviewCourses(request) : files.includes(file) ? reviewMedia(request) : undefined;
   if (!pack) return missing();
   let blob:Blob;
   try {blob=await openAsBlob(join(pack.dir,file));} catch {return missing();}
