@@ -2,16 +2,21 @@
 import {enquiryText,type EnquiryLocale} from '../lib/enquiry-locales';
 type Props = {locale: EnquiryLocale} & (
   {page:'trial'|'contact'} | {page:'home'; headline:string; description:string}
+  | {page:'courses'; headline:string; description:string; items:{name:string;description:string;url?:string}[]}
 );
 const props=Astro.props;
 const {locale,page}=props;
 const copy=enquiryText[locale];
-const name=props.page==='home'?props.headline:copy[props.page];
+const name='headline' in props?props.headline:copy[props.page];
 const title=`${name} | ReallyEnglish`;
-const description=props.page==='home'?props.description:`ReallyEnglish — ${page==='trial'?copy.request:copy.details}`;
+const description='description' in props?props.description:`ReallyEnglish — ${page==='trial'?copy.request:copy.details}`;
 const schema={
   '@context':'https://schema.org',
-  '@type':page==='contact'?'ContactPage':'WebPage',
+  '@type':page==='courses'?'CollectionPage':page==='contact'?'ContactPage':'WebPage',
+  mainEntity:props.page==='courses'?{
+    '@type':'ItemList',numberOfItems:props.items.length,
+    itemListElement:props.items.map(({name,description,url},i)=>({'@type':'ListItem',position:i+1,name,description,url})),
+  }:undefined,
   name, description, inLanguage:locale,
   publisher:{'@type':'Organization',name:'ReallyEnglish'},
 };

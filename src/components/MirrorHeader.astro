@@ -25,7 +25,8 @@ const pilot=pilotRoute(Astro.request.headers.get('host')||'',Astro.url.pathname)
 const pilotText=pilot && enquiryText[pilot.locale];
 const language=enquiryText[pilot?.locale ?? (chinese?'zh-cn':'en')];
 const home=pilot?.page==='home' || ['/','/zh-cn','/zh-cn/'].includes(Astro.url.pathname);
-const enquiryPage=home?'home':trial?'trial':contactLocale?'contact':null;
+const courseIndex=pilot?.page==='courses';
+const enquiryPage=courseIndex?'courses':home?'home':trial?'trial':contactLocale?'contact':null;
 const homePath=enquiryPath(pilot?.locale ?? (chinese?'zh-cn':'en'),'home');
 const published = Astro.slots.has('navigation');
 const groups = [
@@ -35,13 +36,14 @@ const groups = [
  {label:'RESOURCES',links:['Case studies','Blog']},
 ];
 ---
-<header class="site-header">
+<header class="site-header" data-pilot={pilot?.locale}>
  <a class="brand" href={published ? '/' : homePath + suffix} aria-label={pilotText?.home ?? 'Reallyenglish home'}>{(Astro.props.media || reviewMedia(Astro.request)) ? <img src="/review-media/reallyenglish-logo.png" alt="Reallyenglish"/> : <strong>Reallyenglish</strong>}</a>
  <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav"><span aria-hidden="true">☰</span> {pilotText?.menu ?? 'Menu'}</button>
  <nav id="primary-nav" class="primary-nav" aria-label={pilotText?.nav ?? 'Main navigation'}>
  <slot name="navigation">
  {pilot ? <>
    <a href={homePath}>{pilotText?.home}</a>
+   <a href={enquiryPath(pilot.locale,'courses')} aria-current={courseIndex?'page':undefined}>{pilotText?.courses}</a>
    <a href={enquiryPath(pilot.locale,'trial')}>{language.trial}</a>
    <a class="contact-link" href={enquiryPath(pilot.locale,'contact')}>{language.contact}</a>
  </> : <>
@@ -58,9 +60,9 @@ const groups = [
  { !published && <>
  <details class="language"><summary aria-label={language.language}>{language.short} ▾</summary>
   <div class="dropdown language-menu">
-   <a lang="en" href={target + suffix}>{singleLanguage?'English homepage':'English'}</a>
-   <a lang="pt" href="https://www.reallyenglish.com/pt/" rel="noreferrer">Português ↗</a>
-   <a lang="zh-cn" href={zhTarget + suffix}>{singleLanguage?'简体中文首页':'简体中文'}</a>
+   <a lang="en" href={target + suffix}>{singleLanguage || courseIndex?'English homepage':'English'}</a>
+   <a lang="pt" href="https://www.reallyenglish.com/pt/" rel="noreferrer">{courseIndex?'Português — página inicial ↗':'Português ↗'}</a>
+   <a lang="zh-cn" href={zhTarget + suffix}>{singleLanguage || courseIndex?'简体中文首页':'简体中文'}</a>
    {!suffix && enquiryPage && pilotLocales.map(locale=><a lang={locale} href={enquiryPath(locale,enquiryPage)}>{enquiryText[locale].name}</a>)}
   </div>
  </details>
@@ -70,6 +72,13 @@ const groups = [
 <style>
  .re-mirror .language summary{font-size:15px;font-weight:700;white-space:nowrap;padding:10px 4px;color:#543799}
  .re-mirror .language-menu{z-index:2;max-width:90vw}
+ [data-pilot] .primary-nav a{font-size:14px;font-weight:700;text-underline-offset:.2em}
+ [data-pilot] .language{flex:none}
+ [data-pilot] .language summary{white-space:nowrap}
+ @media (min-width:761px) and (max-width:960px){
+   [data-pilot] .header-trial{display:none}
+   [data-pilot] .language-menu{left:auto;right:0}
+ }
 </style>
 <script>
  const toggle = document.querySelector<HTMLButtonElement>('.menu-toggle');

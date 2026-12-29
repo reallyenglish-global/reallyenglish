@@ -69,7 +69,9 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
         ['ms-my','Percubaan percuma','Hubungi kami','Lebih yakin berkomunikasi dalam bahasa Inggeris','Laman utama','bahasa Inggeris','ms_MY'],
         ['vi-vn','Dùng thử miễn phí','Liên hệ với chúng tôi','Tự tin giao tiếp bằng tiếng Anh','Trang chủ','tiếng Anh','vi_VN'],
       ]) {
-        for(const [slug,title] of [['',headline],['/individual-org-direct',trial],['/contact-reallyenglish',contact]]) {
+        const courses=locale==='ms-my'?'Kursus bahasa Inggeris':'Các khóa học tiếng Anh';
+        const index=`/${locale}/courses`;
+        for(const [slug,title] of [['',headline],['/individual-org-direct',trial],['/contact-reallyenglish',contact],['/courses',courses]]) {
           const path=`/${locale}${slug}`;
           const response=await get(path);
           const $=load(response.html);
@@ -83,7 +85,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           assert.equal($('meta[property="og:title"]').attr('content'),$('title').text());
           assert.equal($('link[hreflang],link[rel=canonical],form,input,iframe').length,0);
           const schema=JSON.parse($('script[type="application/ld+json"]').text()||'null');
-          assert.equal(schema?.['@type'],title===contact?'ContactPage':'WebPage');
+          assert.equal(schema?.['@type'],title===courses?'CollectionPage':title===contact?'ContactPage':'WebPage');
           assert.equal(schema.inLanguage,locale);
           assert.equal(schema.name,$('h1').text());
           assert.equal(schema.description,$('meta[name=description]').attr('content'));
@@ -97,16 +99,54 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           assert.equal($(`nav a[href="/${locale}/individual-org-direct"]`).text(),trial);
           assert.equal($('.header-trial').attr('href'),`/${locale}/individual-org-direct`);
           assert.equal($('.contact-link').attr('href'),`/${locale}/contact-reallyenglish`);
-          assert.equal($('.language a[lang=en]').attr('href'),slug||'/');
-          assert.equal($('.language a[lang=zh-cn]').attr('href'),'/zh-cn'+slug);
+          assert.equal($(`nav a[href="${index}"]`).length,1);
+          const fallback=slug==='/courses'?'':slug;
+          assert.equal($('.language a[lang=en]').attr('href'),fallback||'/');
+          assert.equal($('.language a[lang=zh-cn]').attr('href'),'/zh-cn'+fallback);
           assert.equal($('.language a[lang=pt]').attr('href'),'https://www.reallyenglish.com/pt/');
           for(const lang of ['ms-my','vi-vn']) {
             assert.equal($(`.language a[lang=${lang}]`).attr('href'),`/${lang}${slug}`);
+          }
+          if(slug==='/courses') {
+            assert.match($('.language a[lang=en]').text(),/homepage/);
+            assert.match($('.language a[lang=zh-cn]').text(),/首页/);
+            assert.match($('.language a[lang=pt]').text(),/inicial/);
+            assert.equal($(`main a[href="/${locale}/individual-org-direct"]`).text(),trial);
+            assert.equal($(`main a[href="/${locale}/contact-reallyenglish"]`).text(),contact);
+            const items=$('main article');
+            const routes=new Map(courseRoutes.map(([,name,path])=>[name,valid && catalogue?path:undefined]));
+            routes.set('Practical English Starter',pack?'/practical-english-starter':undefined);
+            assert.equal(items.length,13);
+            assert.equal(schema.mainEntity['@type'],'ItemList');
+            assert.equal(schema.mainEntity.numberOfItems,items.length);
+            const summaries=new Set();
+            const visible=items.toArray().map((item,i)=>{
+              const name=$(item).find('[lang=en]').first().text();
+              assert.ok(routes.has(name),name);
+              const url=routes.get(name);
+              routes.delete(name);
+              const description=$(item).find('p').first().text();
+              assert.ok(description.length>20);
+              summaries.add(description);
+              const link=$(item).find('a');
+              assert.equal(link.length,Number(Boolean(url)));
+              if(url) {
+                assert.equal(link.attr('href'),url);
+                assert.equal(link.attr('hreflang'),'en');
+                assert.ok(link.text().includes(english));
+              }
+              return {'@type':'ListItem',position:i+1,name,description,...(url?{url}:{})};
+            });
+            assert.equal(summaries.size,13);
+            assert.deepEqual(schema.mainEntity.itemListElement,visible);
+            assert.equal((await get(index,'www.reallyenglish.com')).status,404);
+            continue;
           }
           for(const source of [slug||'/','/zh-cn'+slug]) {
             assert.equal(load((await get(source)).html)(`.language a[lang=${locale}]`).attr('href'),path);
           }
           if(!slug) {
+            assert.equal($(`main a[href="${index}"]`).length,1);
             assert.equal($('.hero h1').text(),headline);
             assert.equal($('.hero p').text(),schema.description);
             assert.ok($('main section h2').length>=2);
@@ -308,6 +348,7 @@ try {
   }
   await writeFile(join(dir,'catalogue.json'),JSON.stringify(book));
   await check('demo','demo','reallyenglish',true,dir,dir);
+  await check('demo','demo','reallyenglish',true,'',dir);
   await check('published','demo','reallyenglish',false,dir,dir);
   await check('demo','twenty','reallyenglish',false,dir,dir);
   await check('demo','demo','partner-demo',false,dir,dir);
