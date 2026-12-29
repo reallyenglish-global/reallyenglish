@@ -72,7 +72,7 @@ jobs:
       - name: Real CMS seed publication Astro inventory and CRM write-read
         run: node scripts/ci/run-stack.mjs
       - name: Inventory diagnostics (no source bodies)
-        if: always()
+        if: always() && hashFiles('.ci/content/manifest.json') != ''
         run: |
           node scripts/ci/report-inventory.mjs
           node scripts/ci/report-coverage.mjs

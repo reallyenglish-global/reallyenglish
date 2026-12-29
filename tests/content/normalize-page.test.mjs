@@ -2,6 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizePage } from '../../scripts/content/normalize-page.mjs';
 
+test('empty navigation placeholders do not enter the seed manifest', () => {
+  const page = normalizePage('<title>Page</title><nav><a href="">Menu</a><a href="/about">About</a></nav><main class="body-container">Body</main>', 'https://www.reallyenglish.com/');
+  assert.deepEqual(page.navigation, [{text:'About',href:'/about'}]);
+});
+
 const source = 'https://www.reallyenglish.com/en/contact';
 
 test('extracts source region, metadata, locale and safe content', () => {
