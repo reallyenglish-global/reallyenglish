@@ -1,0 +1,7 @@
+{
+  "technicalSuccess": true,
+  "redirects": [
+    { "from": "https://www.reallyenglish.com/old", "to": "https://www.reallyenglish.com/new", "status": 301 },
+    { "from": "https://www.reallyenglish.com/zh-cn/old", "to": "https://www.reallyenglish.com/zh-cn/new", "status": 307 }
+  ]
+}
