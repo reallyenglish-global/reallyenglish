@@ -9,7 +9,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const host='web.reallyenglish.com';
 async function check(mode,crm,brand,expected,pack='') {
-  const server=spawn(process.execPath,['dist/server/entry.mjs'],{env:{...process.env,RE_MIRROR_PREVIEW:'',PUBLIC_CONTENT_MANIFEST:'',
+  const server=spawn(process.execPath,['dist/server/entry.mjs'],{env:{...process.env,RE_MIRROR_PREVIEW:'',PUBLIC_CONTENT_MANIFEST:'scripts/redirect-fixture.json',
     RE_REVIEW_MEDIA:pack,PORT:'0',HOST:'127.0.0.1',CMS_CONTENT_MODE:mode,CRM_MODE:crm,CMS_API_URL:'',
     BRAND_HOST_MAP:JSON.stringify({[host]:brand,'www.reallyenglish.com':'reallyenglish'})},stdio:['ignore','pipe','inherit']});
   const exit=once(server,'exit');
@@ -20,9 +20,9 @@ async function check(mode,crm,brand,expected,pack='') {
       logs+=chunk;
       const port=logs.match(/127\.0\.0\.1:(\d+)/)?.[1];
       if (!port) continue;
-      const get=(path,domain=host,headers={})=>new Promise((resolve,reject)=>{
+      const get=(path,domain=host,headers={},withHeaders=false)=>new Promise((resolve,reject)=>{
         http.get({hostname:'127.0.0.1',port,path,headers:{host:domain,...headers}},res=>{
-          let html='';res.on('data',b=>html+=b);res.on('end',()=>resolve({html,status:res.statusCode}));
+          let html='';res.on('data',b=>html+=b);res.on('end',()=>resolve({html,status:res.statusCode,...(withHeaders ? {headers:res.headers} : {})}));
         }).on('error',reject);
       });
       const routes = {'/':'Passionate about helping people communicate in English',
@@ -60,6 +60,16 @@ async function check(mode,crm,brand,expected,pack='') {
       }
       assert.equal((await get(media,'www.reallyenglish.com')).status,404);
       assert.equal((await get('/review-media/quotes.json')).status,404);
+      if (expected) {
+        const robots=await get('/robots.txt');
+        assert.equal(robots.status,200);
+        assert.match(robots.html,/Disallow: \//);
+        assert.equal((await get('/sitemap.xml')).status,404);
+        const moved=await get('/old?utm_source=mail&utm_campaign=Spring%20Sale&extra=drop',host,{},true);
+        assert.equal(moved.status,301);
+        assert.equal(moved.headers.location,'/new?utm_source=mail&utm_campaign=Spring+Sale');
+        assert.equal(moved.headers['cache-control'],'no-store');
+      }
       const production=await get('/?mirror-preview=1','www.reallyenglish.com');
       assert.equal(production.status,mode==='published'?503:200);
       assert.equal(load(production.html)('body.re-mirror').length,0);
