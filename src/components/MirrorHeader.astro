@@ -11,7 +11,7 @@ const groups = [
 ];
 ---
 <header class="site-header">
- <a class="brand" href={published ? '/' : '/' + suffix} aria-label="Reallyenglish home"><strong>Reallyenglish</strong></a>
+ <a class="brand" href={published ? '/' : '/' + suffix} aria-label="Reallyenglish home">{Astro.props.media ? <img src="/review-media/reallyenglish-logo.png" alt="Reallyenglish"/> : <strong>Reallyenglish</strong>}</a>
  <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav"><span aria-hidden="true">☰</span> Menu</button>
  <nav id="primary-nav" class="primary-nav" aria-label="Main navigation">
  <slot name="navigation">
