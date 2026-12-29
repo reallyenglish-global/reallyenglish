@@ -1,14 +1,18 @@
 ---
 import {enquiryText,type EnquiryLocale} from '../lib/enquiry-locales';
-interface Props {locale: EnquiryLocale; page: 'trial'|'contact'}
-const {locale,page}=Astro.props;
+type Props = {locale: EnquiryLocale} & (
+  {page:'trial'|'contact'} | {page:'home'; headline:string; description:string}
+);
+const props=Astro.props;
+const {locale,page}=props;
 const copy=enquiryText[locale];
-const title=`${copy[page]} | ReallyEnglish`;
-const description=`ReallyEnglish — ${page==='trial'?copy.request:copy.details}`;
+const name=props.page==='home'?props.headline:copy[props.page];
+const title=`${name} | ReallyEnglish`;
+const description=props.page==='home'?props.description:`ReallyEnglish — ${page==='trial'?copy.request:copy.details}`;
 const schema={
   '@context':'https://schema.org',
-  '@type':page==='trial'?'WebPage':'ContactPage',
-  name:copy[page], description, inLanguage:locale,
+  '@type':page==='contact'?'ContactPage':'WebPage',
+  name, description, inLanguage:locale,
   publisher:{'@type':'Organization',name:'ReallyEnglish'},
 };
 ---
