@@ -1,4 +1,6 @@
 ---
+import {reviewSuffix} from '../lib/review';
+const suffix = reviewSuffix(Astro.request.headers.get('host') || '');
 import '../styles/reallyenglish-mirror.css';
 import MirrorHeader from './MirrorHeader.astro';
 import MirrorFooter from './MirrorFooter.astro';
@@ -11,7 +13,7 @@ import MirrorTestimonials from './MirrorTestimonials.astro';
  <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
  <meta name="description" content="Digital content and platform solutions for English language learning"/>
  <meta name="robots" content="noindex,nofollow"/>
- <title>Reallyenglish — homepage mirror review</title>
+ <title>ReallyEnglish — homepage review</title>
 </head>
 <body class="re-mirror">
  <a class="skip-link" href="#main">Skip to content</a>
@@ -19,8 +21,8 @@ import MirrorTestimonials from './MirrorTestimonials.astro';
  <main id="main">
   <section class="hero" aria-labelledby="hero-title">
    <div class="hero-shade"></div>
-   <div class="hero-copy"><h1 id="hero-title">Passionate about helping people communicate in English</h1><p>Digital content and platform solutions for English language learning</p><a class="trial-button" href="/individual-org-direct?mirror-preview=1">START A FREE TRIAL</a></div>
-   <span class="preview-note">Local layout review · media omitted</span>
+   <div class="hero-copy"><h1 id="hero-title">Passionate about helping people communicate in English</h1><p>Digital content and platform solutions for English language learning</p><a class="trial-button" href={'/individual-org-direct' + suffix}>START A FREE TRIAL</a></div>
+   <span class="preview-note">Preview · media omitted</span>
   </section>
   <MirrorTestimonials/>
   <MirrorHomeSections/>

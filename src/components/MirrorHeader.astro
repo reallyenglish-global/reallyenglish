@@ -1,4 +1,6 @@
 ---
+import {reviewSuffix} from '../lib/review';
+const suffix = reviewSuffix(Astro.request.headers.get('host') || '');
 const {contactLocale} = Astro.props;
 const published = Astro.slots.has('navigation');
 const groups = [
@@ -9,17 +11,17 @@ const groups = [
 ];
 ---
 <header class="site-header">
- <a class="brand" href={published ? '/' : '/?mirror-preview=1'} aria-label="Reallyenglish home"><strong>Reallyenglish</strong></a>
+ <a class="brand" href={published ? '/' : '/' + suffix} aria-label="Reallyenglish home"><strong>Reallyenglish</strong></a>
  <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav"><span aria-hidden="true">☰</span> Menu</button>
  <nav id="primary-nav" class="primary-nav" aria-label="Main navigation">
  <slot name="navigation">
  {groups.map(group=><details class="nav-group"><summary>{group.label}</summary><div class="dropdown"><ul>{group.links.map(link=><li><a href="#review-only" aria-label={`${link} (review only; not implemented)`}>{link}</a>{link==='Sector solutions'&&<ul class="sector-destinations">{['Corporates','Private Language Schools','Universities'].map(sector=><li><a href="#review-only" aria-label={`${sector} (review only; not implemented)`}>{sector}</a></li>)}</ul>}</li>)}</ul><p>Review-only destinations · not implemented</p></div></details>)}
- <a class="contact-link" href={contactLocale==='zh-cn'?'/zh-cn/contact-reallyenglish?mirror-preview=1':'/contact-reallyenglish?mirror-preview=1'}>{contactLocale==='zh-cn'?'联系我们':'CONTACT US'}</a>
+ <a class="contact-link" href={contactLocale==='zh-cn'?'/zh-cn/contact-reallyenglish' + suffix:'/contact-reallyenglish' + suffix}>{contactLocale==='zh-cn'?'联系我们':'CONTACT US'}</a>
  </slot>
  </nav>
  { !published && <>
- <details class="language"><summary aria-label="Language">◎</summary><div class="dropdown language-menu"><a lang="en" href={contactLocale ? '/contact-reallyenglish?mirror-preview=1' : '#review-only'}>English{!contactLocale && ' (review only)'}</a><a href="#review-only">Português (review only)</a><a lang="zh-cn" href={contactLocale ? '/zh-cn/contact-reallyenglish?mirror-preview=1' : '#review-only'}>简体中文{!contactLocale && ' (review only)'}</a></div></details>
- <a class="trial-button header-trial" href="/individual-org-direct?mirror-preview=1">START A FREE TRIAL</a>
+ <details class="language"><summary aria-label="Language">◎</summary><div class="dropdown language-menu"><a lang="en" href={contactLocale ? '/contact-reallyenglish' + suffix : '#review-only'}>English{!contactLocale && ' (review only)'}</a><a href="#review-only">Português (review only)</a><a lang="zh-cn" href={contactLocale ? '/zh-cn/contact-reallyenglish' + suffix : '#review-only'}>简体中文{!contactLocale && ' (review only)'}</a></div></details>
+ <a class="trial-button header-trial" href={'/individual-org-direct' + suffix}>START A FREE TRIAL</a>
  </>}
 </header>
 <script>
