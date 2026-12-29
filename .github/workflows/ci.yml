@@ -25,3 +25,4 @@ jobs:
       - run: node --test scripts/redirect-test.mjs
       - run: node --test scripts/snapshot.test.mjs
       - run: node scripts/seed-protection-test.mjs
+      - run: node --test scripts/outbox.test.mjs tests/lead-endpoint.test.mjs
