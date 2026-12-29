@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {load} from 'cheerio';
+
+export async function verifyShell(manifest, draftPath) {
+  const origin = 'http://localhost:4322';
+  const get = path => {
+    const url = new URL(path, origin);
+    assert.equal(url.origin, origin);
+    return fetch(url, {redirect:'manual', signal:AbortSignal.timeout(15000)});
+  };
+  const course = manifest.pages.find(p => /practical-english/.test(p.path));
+  assert.ok(course, 'Missing course in disposable manifest');
+  for (const path of ['/', course.path, '/contact-reallyenglish', '/zh-cn/contact-reallyenglish']) {
+    const page = manifest.pages.find(p => p.path === path);
+    assert.ok(page);
+    const response = await get(path);
+    assert.equal(response.status, 200);
+    const $ = load(await response.text());
+    assert.equal($('body.cms-review > header.site-header').length, 1);
+    assert.equal($('body.cms-review > footer.site-footer').length, 1);
+    assert.equal($('html').attr('lang'), page.locale);
+    assert.equal($('#source-content').attr('data-content-hash'), page.contentHash);
+    assert.equal($('form, a[href*="mirror-preview"]').length, 0);
+  }
+  assert.equal((await get(draftPath)).status, 404);
+  console.log('PASS: Strapi-backed shell on home, course and bilingual Contact; draft absent');
+}
