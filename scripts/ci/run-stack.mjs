@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync, mkdirSync, writeFileSync, openSync, closeSync } from 'node:fs';
 import { resolve } from 'node:path';
 import http from 'node:http';
+import {captureFromCms,startRecovery} from '../snapshot.mjs';
 import { verifyShell } from './verify-shell.mjs';
 import { verifyCms } from './verify-cms.mjs';
 import { verifyContent } from './verify-content.mjs';
@@ -42,6 +43,19 @@ try{
  await verifyShell(manifest,hook.draftOnly.path);
  await stop(shell);
  report.stages.publishedShell=true;
+ stage='snapshot';
+ const snapshot=await captureFromCms(resolve('.ci/private/snapshots'),manifest.pages,process.env.CMS_API_URL,env.CMS_READ_TOKEN);
+ const recovered=await startRecovery(snapshot.file,snapshot.digest);
+ try {
+   const recoveryApp=start(['dist/server/entry.mjs'],root,{...astroEnv,PORT:'4323',CRM_MODE:'demo',RE_CMS_SHELL:'1',
+     CMS_API_URL:recovered.origin,CMS_READ_TOKEN:recovered.token},'astro-recovered');
+   try {
+     await ready('http://127.0.0.1:4323/health',recoveryApp);
+     await verifyShell(manifest,hook.draftOnly.path,4323);
+   } finally {await stop(recoveryApp);}
+   report.stages.snapshot={count:snapshot.count,restored:true};
+   console.log('PASS: isolated recovery from published snapshot, page count:',snapshot.count);
+ } finally {await recovered.close();}
  stage='publication';await verifyPublication(env.CMS_CI_WRITE_TOKEN);report.stages.publication=true;
  stage='crm';const crm=await verifyLeads();writeFileSync(resolve(reports,'crm.json'),JSON.stringify(crm,null,2));report.stages.crm=true;
  stage='browser';await verifyBrowser();report.stages.browser=true;

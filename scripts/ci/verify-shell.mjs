@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {load} from 'cheerio';
 
-export async function verifyShell(manifest, draftPath) {
-  const origin = 'http://localhost:4322';
+export async function verifyShell(manifest, draftPath, port=4322) {
+  const origin = `http://localhost:${port}`;
   const get = path => {
     const url = new URL(path, origin);
     assert.equal(url.origin, origin);
