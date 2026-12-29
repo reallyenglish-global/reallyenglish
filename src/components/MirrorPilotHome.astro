@@ -1,0 +1,78 @@
+---
+import '../styles/reallyenglish-mirror.css';
+import {enquiryPath, enquiryText, type PilotLocale} from '../lib/enquiry-locales';
+import MirrorEnquiryHead from './MirrorEnquiryHead.astro';
+import MirrorHeader from './MirrorHeader.astro';
+import MirrorFooter from './MirrorFooter.astro';
+
+interface Props {locale: PilotLocale}
+const {locale}=Astro.props;
+const labels=enquiryText[locale];
+const copy={
+  'ms-my': {
+    headline:'Lebih yakin berkomunikasi dalam bahasa Inggeris',
+    description:'Kursus digital ReallyEnglish membolehkan anda belajar sendiri atau bersama guru, di mana-mana peranti.',
+    courses:'Pilih kursus mengikut matlamat anda',
+    range:'Tingkatkan kemahiran bahasa Inggeris untuk perbualan harian, urusan perniagaan atau pengajian akademik. Kami juga menawarkan kursus persediaan IELTS dan TOEIC.',
+    fallback:'Lihat laman utama dalam bahasa Inggeris untuk maklumat lanjut',
+    teaching:'Untuk institusi pendidikan dan syarikat',
+    options:'Gabungkan bahan digital dengan pengajaran di dalam kelas. Gunakan laporan untuk memantau kemajuan pelajar dan sesuaikan platform dengan jenama organisasi anda.',
+    reach:'Lebih daripada 1.8 juta pelajar telah belajar selama lebih daripada 40 juta jam secara keseluruhan.',
+  },
+  'vi-vn': {
+    headline:'Tự tin giao tiếp bằng tiếng Anh',
+    description:'Với các khóa học trực tuyến của ReallyEnglish, bạn có thể tự học hoặc học cùng giáo viên trên nhiều thiết bị.',
+    courses:'Chọn khóa học theo mục tiêu của bạn',
+    range:'Rèn luyện tiếng Anh để giao tiếp hằng ngày, làm việc hoặc học tập. Bạn cũng có thể chọn khóa luyện thi IELTS hoặc TOEIC.',
+    fallback:'Xem thêm thông tin trên trang chủ bằng tiếng Anh',
+    teaching:'Dành cho trường học và doanh nghiệp',
+    options:'Kết hợp tài liệu số với các buổi học trên lớp. Bạn có thể theo dõi tiến độ của học viên qua báo cáo và sử dụng thương hiệu riêng trên nền tảng.',
+    reach:'Hơn 1,8 triệu học viên đã dành tổng cộng hơn 40 triệu giờ học cùng ReallyEnglish.',
+  },
+}[locale];
+---
+<!doctype html>
+<html lang={locale}>
+<head>
+  <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <MirrorEnquiryHead locale={locale} page="home" headline={copy.headline} description={copy.description}/>
+</head>
+<body class="re-mirror">
+  <a class="skip-link" href="#main">{labels.skip}</a>
+  <MirrorHeader/>
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title">{copy.headline}</h1>
+        <p>{copy.description}</p>
+        <a class="trial-button" href={enquiryPath(locale,'trial')}>{labels.trial}</a>
+      </div>
+    </section>
+    <section class="content-panel" aria-labelledby="courses">
+      <div class="section-inner">
+        <h2 id="courses">{copy.courses}</h2>
+        <p>{copy.range}</p>
+        <a href="/" hreflang="en">{copy.fallback}</a>
+      </div>
+    </section>
+    <section class="track-record" aria-labelledby="teaching">
+      <div class="section-inner track-grid">
+        <div>
+          <h2 id="teaching">{copy.teaching}</h2>
+          <p>{copy.options}</p>
+          <a class="trial-button" href={enquiryPath(locale,'contact')}>{labels.contact}</a>
+        </div>
+        <p class="reach">{copy.reach}</p>
+      </div>
+    </section>
+  </main>
+  <MirrorFooter/>
+</body>
+</html>
+<style>
+  body.re-mirror {--re-purple:#6543ae}
+  h1, h2, .hero-copy p {text-wrap:balance}
+  .track-record .trial-button {margin-top:1.25rem}
+  main .trial-button {font-size:0.875rem;letter-spacing:0.04em}
+  .reach {font-size:clamp(1.5rem,3vw,2rem);line-height:1.4}
+</style>

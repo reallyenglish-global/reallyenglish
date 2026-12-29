@@ -1,7 +1,7 @@
 ---
 import {reviewSuffix} from '../lib/review';
 const suffix=reviewSuffix(Astro.request.headers.get('host') || '');
-import {pilotRoute,enquiryText} from '../lib/enquiry-locales';
+import {pilotRoute,enquiryText,enquiryPath} from '../lib/enquiry-locales';
 const pilot=pilotRoute(Astro.request.headers.get('host')||'',Astro.url.pathname);
 const zh=/^\/zh-cn(?:\/|$)/.test(Astro.url.pathname);
 ---
@@ -9,7 +9,7 @@ const zh=/^\/zh-cn(?:\/|$)/.test(Astro.url.pathname);
  <slot>
  {pilot ? <div class="section-inner footer-meta">
    <span>© 2026 Reallyenglish</span>
-   <a hreflang="en" href="/">{enquiryText[pilot.locale].home}</a>
+   <a href={enquiryPath(pilot.locale,'home')}>{enquiryText[pilot.locale].home}</a>
    <a href="https://www.reallyenglish.com/uk/privacy-policy" hreflang="en">{enquiryText[pilot.locale].privacy}</a>
  </div> : <>
  <div class="section-inner footer-columns">
