@@ -1,0 +1,85 @@
+---
+import MirrorHeader from './MirrorHeader.astro';
+import MirrorFooter from './MirrorFooter.astro';
+import type {AboutPage} from '../lib/about';
+import '../styles/reallyenglish-mirror.css';
+interface Props {page:AboutPage}
+const {key,en,zh,lang,title,intro,groups}=Astro.props.page;
+const cn=lang==='zh';
+const locale=cn?'zh-cn':'en';
+const origin='https://www.reallyenglish.com';
+const image=(name:string)=>`/review-media/about-${name}.webp`;
+const departments=key==='team'?[...new Set(groups.map(row=>row[0]))]:[];
+---
+<!doctype html>
+<html lang={locale}>
+<head>
+  <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>{title} | Reallyenglish</title><meta name="robots" content="noindex,nofollow"/>
+  <link rel="canonical" href={origin+(cn?zh:en)}/>
+  <link rel="alternate" hreflang="en" href={origin+en}/>
+  <link rel="alternate" hreflang="zh-cn" href={origin+zh}/>
+</head>
+<body class="re-mirror">
+  <a class="skip-link" href="#main">{cn?'跳至正文':'Skip to content'}</a>
+  <MirrorHeader courseLocale={locale}/>
+  <main id="main" data-about={key}>
+    <div class="banner">
+      <img src={image(key==='values'?'values-'+lang:key)} alt=""/>
+      <h1>{title}</h1>{intro.map(line=><p>{line}</p>)}
+    </div>
+    {key==='values' && <>
+      <section><h2>{groups[0][0]}</h2><p>{groups[0][1]}</p></section>
+      <section class="split mint"><img src={image('photo')} alt=""/><div>{groups[0].slice(2,4).map(line=><p>{line}</p>)}</div></section>
+      <section class="split"><div>{groups[0].slice(4,7).map(line=><p>{line}</p>)}</div><img src={image('network')} alt=""/></section>
+      <section class="lilac">{groups[0].slice(7).map(line=><p>{line}</p>)}</section>
+    </>}
+    {key==='team' && departments.map(department=><section>
+      <h2>{department}</h2>
+      <div class="grid">
+        {groups.map(([group,name,role,bio],i)=>group===department && <article>
+          <img loading="lazy" class="portrait" src={image(`team-${lang}-${i}`)} alt="" width="180" height="180"/>
+          <h3>{name}</h3><strong>{role}</strong><p>{bio}</p>
+        </article>)}
+      </div>
+    </section>)}
+    {key==='voices' && <section class="voices">
+      {groups.map(([quote,who,role])=><figure>
+        <blockquote>{quote}</blockquote>
+        <figcaption>{who}{role && <span>{role}</span>}</figcaption>
+      </figure>)}
+    </section>}
+    {key==='delivery' && groups.map(([heading,sub,...lines],i)=><section class:list={['feature',{mint:i%2===1}]}>
+      {i<8 && <img src={image('icon-'+i)} alt="" loading="lazy"/>}
+      <div><h2>{heading}</h2><h3>{sub}</h3>{lines.map(line=><p>{line}</p>)}</div>
+    </section>)}
+    <div class="end"><a class="trial-button contact" href={(cn?'/zh-cn':'')+'/contact-reallyenglish'}>{cn?'联系我们':'Contact us'}</a></div>
+  </main>
+  <MirrorFooter/>
+</body>
+</html>
+<style>
+  main{overflow-wrap:anywhere;font-size:17px;line-height:1.65}
+  .banner{position:relative;isolation:isolate;display:grid;place-content:center;background:#104732;min-height:clamp(250px,28vw,460px);text-align:center;padding:32px;color:white}
+  .banner img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;opacity:.79}
+  .banner p{font-size:clamp(18px,2vw,24px);margin:12px auto}
+  h1,h2,h3{line-height:1.3;font-weight:700}
+  h1{font-size:clamp(32px,4vw,52px);max-width:870px;margin:auto}
+  h2{font-size:clamp(26px,2.4vw,34px);color:#197b44;margin:0 0 24px}
+  h3{font-size:21px;margin:15px 0 8px}
+  section,.end{padding:clamp(36px,5vw,74px) max(7vw,(100% - 1040px)/2)}
+  .grid,.split,.voices{display:grid;gap:48px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .split{align-items:center}.split img{width:100%}
+  .mint{background:#e6f8e1}.lilac{background:#efe5ff}
+  [data-about=team] section,.end{text-align:center;border-top:1px solid #eee}
+  article{max-width:380px;margin:12px auto}
+  .portrait{border-radius:50%;object-fit:cover;border:2px solid #8b71db;display:block;margin:auto}
+  strong{display:block;font-size:14px;letter-spacing:1px;text-transform:uppercase}
+  p{margin:14px 0}
+  .voices{align-items:start;gap:26px}
+  figure,blockquote{margin:0}figure{border-radius:16px;background:#f4f4f4;padding:30px}
+  figure:nth-child(3n+1){background:#e6f8e1}figure:nth-child(3n+2){background:#efe5ff}
+  figcaption{font-weight:bold;margin-top:20px}figcaption span{display:block;font-weight:400;font-size:15px}
+  .feature{display:flex;align-items:center;gap:56px}.feature img{width:138px;max-height:160px}
+  @media(max-width:740px){.grid,.split,.voices{grid-template-columns:1fr;gap:24px}.feature{flex-direction:column;gap:18px}.feature img{width:96px}}
+</style>
