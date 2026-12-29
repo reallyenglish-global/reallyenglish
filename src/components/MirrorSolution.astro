@@ -1,0 +1,110 @@
+---
+import MirrorHeader from './MirrorHeader.astro';
+import MirrorFooter from './MirrorFooter.astro';
+import type {Solution} from '../lib/solutions';
+import {reviewCatalogue} from '../lib/catalogue';
+import {reviewCourses} from '../lib/review-media';
+import {courseRoutes} from '../lib/course-routes.mjs';
+import '../styles/reallyenglish-mirror.css';
+interface Props {solution:Solution}
+const {key,en,zh,lang,copy,courses}=Astro.props.solution;
+const cn=lang==='zh';
+const locale=cn?'zh-cn':'en';
+const blend=key==='blend';
+const origin='https://www.reallyenglish.com';
+const image=(name:string)=>`/review-media/solution-${name}.webp`;
+function destination(id:string){
+  if(id==='starter' && reviewCourses(Astro.request)) return (cn?'/zh-cn':'')+'/practical-english-starter';
+  const path=courseRoutes.find(([key])=>key===id)?.[cn?3:2];
+  return path && reviewCatalogue(Astro.request)?.pages.has(path) ? path : undefined;
+}
+---
+<!doctype html>
+<html lang={locale}>
+<head>
+  <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>{copy.title} | Reallyenglish</title><meta name="robots" content="noindex,nofollow"/>
+  <link rel="canonical" href={origin+(cn?zh:en)}/>
+  <link rel="alternate" hreflang="en" href={origin+en}/>
+  <link rel="alternate" hreflang="zh-cn" href={origin+zh}/>
+</head>
+<body class="re-mirror">
+  <a class="skip-link" href="#main">{cn?'跳至正文':'Skip to content'}</a>
+  <MirrorHeader courseLocale={locale}/>
+  <main id="main" data-solution={key}>
+    <div class:list={['solution-hero',{blend}]}>
+      <img src={image(key)} alt=""/>
+      <h1>{copy.title}</h1>
+      {!blend && <p>{copy.intro}</p>}
+    </div>
+    {blend ? <section class="split">
+      <p>{copy.intro}</p><img src={image('figure-0-'+lang)} alt={copy.title}/>
+    </section> : <section class="lead">
+      <p>{copy.introBody}</p>
+      <a class="trial-button" href="/individual-org-direct">{cn?'免费试用':'START A FREE TRIAL'}</a>
+    </section>}
+    <div class:list={[{benefits:!blend}]}>
+      {copy.sections.map(({title,body},i)=><section class:list={{mint:blend && i===1,split:blend && i===2}}>
+        <div><h2>{title}</h2>
+        {body.map(line=><p>{line}</p>)}</div>
+        {blend && (i===1 || i===2) && <img src={image(i===1?'figure-1-'+lang:'support')} alt={title}/>}
+      </section>)}
+    </div>
+    <section class="lead">
+      <h2>{copy.cta}</h2>
+      <a class="trial-button contact" href={(cn?'/zh-cn':'')+'/contact-reallyenglish'}>{cn?'联系我们':'CONTACT US'}</a>
+    </section>
+    {!blend && <>
+      <section>
+        <h2>{copy.heading}</h2>
+        <div class="cards">
+          {courses.map((id,i)=>{
+            const card=copy.cards[i];
+            const href=destination(id);
+            return <article>
+              <img src={image(id)} alt="" loading="lazy"/>
+              <h3>{card.title}</h3>
+              {card.body.map(s=><p>{s}</p>)}
+              {href && <a href={href} aria-label={card.title}>{cn?'查看更多':'View more'} →</a>}
+            </article>
+          })}
+        </div>
+      </section>
+      <section class="mint">
+        <h2>{copy.quote[0]}</h2>
+        <figure><blockquote><strong>{copy.quote[1]}</strong><p>{copy.quote[2]}</p></blockquote>
+        <figcaption>{copy.quote[3]}<br/>{copy.quote[4]}</figcaption></figure>
+      </section>
+    </>}
+  </main>
+  <MirrorFooter/>
+</body>
+</html>
+<style>
+  main{overflow-wrap:anywhere;line-height:1.7;font-size:17px}
+  .solution-hero{position:relative;isolation:isolate;display:grid;align-content:center;justify-items:center;background:#12633f;min-height:clamp(340px,36vw,530px);color:white;text-align:center;padding:32px;text-shadow:0 2px 8px #0007}
+  .solution-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;opacity:.86}
+  .blend{min-height:clamp(210px,27vw,400px)}
+  .solution-hero p{font-size:clamp(18px,2vw,26px);font-weight:bold}
+  h1,h2,h3{line-height:1.24;font-weight:700;margin:0 0 20px}
+  h1{font-size:clamp(34px,4vw,52px)}
+  h2{font-size:clamp(24px,2.6vw,34px);text-align:center;color:#197b44}
+  h3{font-size:22px;margin-top:22px}
+  p{margin:0 auto 1em;max-width:780px}
+  section,.benefits{padding:clamp(40px,6vw,84px) max(7vw,(100% - 1080px)/2)}
+  .benefits,.cards,.split{display:grid;gap:36px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+  .benefits section{padding:0}
+  .benefits h2{font-size:24px;text-align:left}
+  .lead,.mint{text-align:center;background:#f3f3f3}
+  .mint{background:#e6f8e1}
+  section img{width:100%;height:auto;max-width:730px;margin:auto;display:block}
+  .split{align-items:center}
+  .cards{margin-top:44px}
+  article{display:flex;flex-direction:column}
+  article img{margin:0;aspect-ratio:2;object-fit:contain}
+  article p{margin:0 0 1em}
+  article a{color:#14663b;font-weight:bold;margin-top:auto}
+  figure{margin:0 auto;max-width:800px}
+  blockquote{margin:0;font-size:20px}
+  @media(max-width:700px){.split img{grid-row:1}.solution-hero:not(.blend){min-height:55vh}}
+</style>
