@@ -4,10 +4,13 @@ import {once} from 'node:events';
 import http from 'node:http';
 import {load} from 'cheerio';
 
+import {mkdtemp, writeFile, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 const host='web.reallyenglish.com';
-async function check(mode,crm,brand,expected) {
+async function check(mode,crm,brand,expected,pack='') {
   const server=spawn(process.execPath,['dist/server/entry.mjs'],{env:{...process.env,RE_MIRROR_PREVIEW:'',PUBLIC_CONTENT_MANIFEST:'',
-    PORT:'0',HOST:'127.0.0.1',CMS_CONTENT_MODE:mode,CRM_MODE:crm,CMS_API_URL:'',
+    RE_REVIEW_MEDIA:pack,PORT:'0',HOST:'127.0.0.1',CMS_CONTENT_MODE:mode,CRM_MODE:crm,CMS_API_URL:'',
     BRAND_HOST_MAP:JSON.stringify({[host]:brand,'www.reallyenglish.com':'reallyenglish'})},stdio:['ignore','pipe','inherit']});
   const exit=once(server,'exit');
   const timeout=setTimeout(()=>server.kill('SIGKILL'),20000);
@@ -17,8 +20,8 @@ async function check(mode,crm,brand,expected) {
       logs+=chunk;
       const port=logs.match(/127\.0\.0\.1:(\d+)/)?.[1];
       if (!port) continue;
-      const get=(path,domain=host)=>new Promise((resolve,reject)=>{
-        http.get({hostname:'127.0.0.1',port,path,headers:{host:domain}},res=>{
+      const get=(path,domain=host,headers={})=>new Promise((resolve,reject)=>{
+        http.get({hostname:'127.0.0.1',port,path,headers:{host:domain,...headers}},res=>{
           let html='';res.on('data',b=>html+=b);res.on('end',()=>resolve({html,status:res.statusCode}));
         }).on('error',reject);
       });
@@ -34,14 +37,29 @@ async function check(mode,crm,brand,expected) {
           assert.equal($('link[rel=canonical]').length,0);
           assert.equal(status,200);assert.equal($('h1').text(),title);
           assert.equal($('meta[name=robots]').attr('content'),'noindex,nofollow');
-          assert.equal($('form,input,video,iframe,a[href*="mirror-preview"]').length,0);
+          assert.equal($('form,input,iframe,a[href*="mirror-preview"]').length,0);
           if (path==='/') {
             assert.ok(html.includes('ReallyEnglish'));
+            assert.equal($('video').length,Number(Boolean(pack)));
+            if (pack) {
+              assert.equal($('blockquote p').text(),'<b>Test</b>');
+              assert.equal($('blockquote b').length,0);
+              assert.equal($('.partner-logos img').length,5);
+              assert.equal($('.feature-tile img').length,8);
+            }
             assert.equal($('.contact-link').attr('href'),'/contact-reallyenglish');
             assert.equal($('.hero .trial-button').attr('href'),'/individual-org-direct');
           }
         }
       }
+      const media='/review-media/hero-background.mp4';
+      assert.equal((await get(media)).status,expected && pack ? 200 : 404);
+      if (expected && pack) {
+        assert.deepEqual(await get(media,host,{range:'bytes=1-3'}),{status:206,html:'ynt'});
+        assert.equal((await get(media,host,{range:'bytes=100-'})).status,416);
+      }
+      assert.equal((await get(media,'www.reallyenglish.com')).status,404);
+      assert.equal((await get('/review-media/quotes.json')).status,404);
       const production=await get('/?mirror-preview=1','www.reallyenglish.com');
       assert.equal(production.status,mode==='published'?503:200);
       assert.equal(load(production.html)('body.re-mirror').length,0);
@@ -52,7 +70,14 @@ async function check(mode,crm,brand,expected) {
   } finally {server.kill();await exit;clearTimeout(timeout);}
 }
 await check('demo','demo','reallyenglish',true);
-await check('published','demo','reallyenglish',false);
-await check('demo','twenty','reallyenglish',false);
-await check('demo','demo','partner-demo',false);
-console.log('PASS: isolated web review, no forms, exact routes, brand and mode checks');
+const dir=await mkdtemp(join(tmpdir(),'review-pack-'));
+try {
+  const {files}=await import('../src/lib/review-files.mjs');
+  for (const file of files) await writeFile(join(dir,file),'synthetic');
+  await writeFile(join(dir,'quotes.json'),JSON.stringify([{quote:'<b>Test</b>',name:'Test',role:'Reviewer'}]));
+  await check('demo','demo','reallyenglish',true,dir);
+  await check('published','demo','reallyenglish',false,dir);
+  await check('demo','twenty','reallyenglish',false,dir);
+  await check('demo','demo','partner-demo',false,dir);
+} finally {await rm(dir,{recursive:true,force:true});}
+console.log('PASS: isolated media, escaped quotes, exact routes, brand and mode checks');

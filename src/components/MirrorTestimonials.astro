@@ -1,12 +1,16 @@
 ---
+const {quotes}=Astro.props;
 const samples = ['Course content', 'Learner experience', 'Teaching support'];
 ---
 <section class="testimonials" role="region" aria-label="Customer testimonials" aria-roledescription="carousel">
   <div class="section-inner">
+    {quotes && <div class="quote-mark" aria-hidden="true">❞</div>}
     <div class="testimonial-controls">
       <button type="button" data-step="-1" aria-label="Previous testimonial" aria-controls="testimonial-slides">◀</button>
       <div id="testimonial-slides" aria-live="polite" aria-atomic="true">
-        {samples.map((topic,index) => <article data-sample hidden={index!==0} aria-label={`${index+1} of ${samples.length}`} aria-roledescription="slide">
+        {quotes ? quotes.map(({quote,name,role},index) => <article hidden={index!==0} aria-label={`${index+1} of ${quotes.length}`} aria-roledescription="slide">
+          <blockquote><p>{quote}</p><footer><strong>{name}</strong><span>{role}</span></footer></blockquote>
+        </article>) : samples.map((topic,index) => <article data-sample hidden={index!==0} aria-label={`${index+1} of ${samples.length}`} aria-roledescription="slide">
           <p>Sample layout · {topic}</p><p>Customer quotes are omitted from this preview.</p>
         </article>)}
       </div>

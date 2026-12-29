@@ -1,5 +1,7 @@
 ---
 import {reviewSuffix} from '../lib/review';
+import {reviewMedia} from '../lib/review-media';
+const pack=reviewMedia(Astro.request);
 const suffix = reviewSuffix(Astro.request.headers.get('host') || '');
 import '../styles/reallyenglish-mirror.css';
 import MirrorHeader from './MirrorHeader.astro';
@@ -17,16 +19,31 @@ import MirrorTestimonials from './MirrorTestimonials.astro';
 </head>
 <body class="re-mirror">
  <a class="skip-link" href="#main">Skip to content</a>
- <MirrorHeader/>
+ <MirrorHeader media={!!pack}/>
  <main id="main">
   <section class="hero" aria-labelledby="hero-title">
+   {pack && <>
+    <img class="hero-video" src="/review-media/hero-poster.jpg" alt=""/>
+    <video class="hero-video" muted playsinline loop preload="none" aria-hidden="true" poster="/review-media/hero-poster.jpg" src="/review-media/hero-background.mp4"></video>
+   </>}
    <div class="hero-shade"></div>
    <div class="hero-copy"><h1 id="hero-title">Passionate about helping people communicate in English</h1><p>Digital content and platform solutions for English language learning</p><a class="trial-button" href={'/individual-org-direct' + suffix}>START A FREE TRIAL</a></div>
-   <span class="preview-note">Preview · media omitted</span>
+   {pack ? <button type="button" class="motion-control">Play background</button> : <span class="preview-note">Preview · media omitted</span>}
   </section>
-  <MirrorTestimonials/>
-  <MirrorHomeSections/>
+  <MirrorTestimonials quotes={pack?.quotes}/>
+  <MirrorHomeSections media={!!pack}/>
  </main>
  <MirrorFooter/>
+<script>
+ const video=document.querySelector<HTMLVideoElement>('video.hero-video');
+ const button=document.querySelector<HTMLButtonElement>('.motion-control');
+ if (video && button) {
+   const play=()=>video.play().catch(()=>{});
+   video.addEventListener('play',()=>button.textContent='Pause background');
+   video.addEventListener('pause',()=>button.textContent='Play background');
+   button.onclick=()=>video.paused ? play() : video.pause();
+   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) void play();
+ }
+</script>
 </body>
 </html>
