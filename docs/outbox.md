@@ -1,6 +1,6 @@
 # Local Twenty outbox rehearsal
 
-Default `demo` and synchronous `twenty` are unchanged. This third mode is for
+Default `demo` and synchronous `twenty` are unchanged. Both outbox modes are for
 synthetic enquiries on one private development machine only. Never expose it
 publicly, use real contact details (including in free text), or point it at a
 production workspace. A reserved email domain is a guard, not anonymization.
@@ -12,8 +12,8 @@ production workspace. A reserved email domain is a guard, not anonymization.
   filename in both processes. Create its dedicated parent directory first,
   owned by the process user, mode 0700, outside the repository and web root,
   on encrypted persistent local disk. Use umask 077. No shared/network volumes,
-  ephemeral containers, replicas or serverless functions. Node's built-in
-  SQLite avoids adding a PostgreSQL driver to the Astro app.
+  ephemeral containers, replicas or serverless functions. This mode uses
+  Node's built-in SQLite; the PostgreSQL driver is loaded only on opt-in.
 - Bind Astro dev to loopback. Use the existing published CMS configuration
   (`CMS_CONTENT_MODE=published`, local `CMS_API_URL`, `CMS_READ_TOKEN`). Submit
   only through `localhost` or `127.0.0.1` with `@example.invalid` addresses.
@@ -51,12 +51,39 @@ Hashes and timing metadata persist for deduplication. Stop both processes and
 remove the dedicated directory including journals after the exercise; exclude
 it from logs, backups and source control. Unset the opt-in before restarting.
 
+## PostgreSQL variant (disposable local rehearsal only)
+
+For the automated rehearsal below, run as a non-root user with `pg_config`,
+`initdb` and `pg_ctl` from the same PostgreSQL installation (tested on 18).
+Use a short, absolute, shell-safe `TMPDIR`. No database setup, connection URL,
+credentials, CMS or Twenty instance is needed. The test starts a fresh server
+in a private temporary directory with TCP disabled, verifies its data path,
+creates a non-superuser database owner, applies `scripts/outbox-postgres.sql`,
+then stops the server and removes the directory. Never use a shared server.
+
+For a manual synthetic exercise, follow that same test fixture's initialization
+on encrypted local disk. Use `CRM_MODE=twenty-outbox-postgres` in both processes
+and `CRM_OUTBOX_SOCKET` (absolute canonical path to the owner's 0700 socket
+**directory**) instead of `CRM_OUTBOX_PATH`. The dedicated cluster name, role
+and database must each be `twenty_synthetic`, Unix socket port 5432, no TCP.
+Use a literal loopback IP for the published CMS as well as the worker endpoint.
+Apply the schema once before starting; the application never creates tables or
+falls back to another store. Do not switch stores mid-exercise: they have
+independent histories. Remove all disposable data including WAL after stopping;
+clearing a column does not erase old tuples or backups.
+
+Workers skip locked rows, commit a lease before HTTP and check the attempt
+number when recording results. Delivery is at least once until the retry limit,
+not an exactly-once guarantee. The test kills a worker after a loopback fixture
+records a create, advances the persisted lease and races two worker processes.
+It checks one POST and a matching readback, not a live CRM uniqueness constraint.
+
 ## Offline CI
 
 ```sh
-mise exec node@24.22.3 -- node --test scripts/outbox.test.mjs tests/lead-endpoint.test.mjs
+mise exec node@24.22.3 -- node --test scripts/outbox.test.mjs scripts/outbox-postgres.test.mjs tests/lead-endpoint.test.mjs
 ```
 
-Uses disposable SQLite, synthetic requests, fetch doubles and a loopback HTTP
+Uses disposable SQLite and PostgreSQL, synthetic requests, fetch doubles and a loopback HTTP
 fixture, not a live CMS or Twenty workspace. This does not prove production
 readiness, disk failover, CRM schema enforcement or downstream follow-up.

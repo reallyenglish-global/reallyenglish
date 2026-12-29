@@ -95,6 +95,9 @@ export const POST: APIRoute = async (context: APIContext) => {
       const cmsBase = process.env.CMS_API_URL, cmsToken = process.env.CMS_READ_TOKEN;
       if (!cmsBase || !cmsToken) return unavailable();
       const endpoint = new URL('/api/site/page', cmsBase);
+      if (mode === 'twenty-outbox-postgres' &&
+          (!['127.0.0.1', '[::1]'].includes(endpoint.hostname) || !['http:', 'https:'].includes(endpoint.protocol) ||
+           endpoint.username || endpoint.password)) return unavailable();
       endpoint.search = new URLSearchParams({ brand: brand.slug, path: sourcePath }).toString();
       let response: Response;
       try { response = await fetch(endpoint, { headers: { Authorization: `Bearer ${cmsToken}` }, redirect: 'error', signal: AbortSignal.timeout(8000) }); }
@@ -119,11 +122,11 @@ export const POST: APIRoute = async (context: APIContext) => {
       consentVersion: 'website-enquiry-v1', submissionId: body.submissionId.toLowerCase() };
   } catch { return invalid(); }
   if (mode === 'demo') return json({ ok: true, mode: 'demo' }, 202);
-  if (mode === 'twenty-outbox') {
+  if (mode === 'twenty-outbox' || mode === 'twenty-outbox-postgres') {
     if (!['localhost', '127.0.0.1'].includes(requestUrl.hostname) || !String(payload.email).endsWith('@example.invalid')) return invalid();
     try {
       const { enqueue } = await import('../../lib/outbox.ts');
-      const state = enqueue(payload);
+      const state = await enqueue(payload);
       if (state === 'conflict') return conflict();
       if (state === 'dead') return unavailable();
       return json({ ok: true, mode: state }, 202);

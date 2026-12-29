@@ -27,6 +27,10 @@ function open() {
 
 export function enqueue(payload: Payload) {
   const { dedupKey, payloadHash } = identity(payload);
+  if (process.env.CRM_MODE === 'twenty-outbox-postgres') {
+    if (!synthetic(payload)) throw Error('synthetic_payload_required');
+    return import('./outbox-postgres.ts').then(pg => pg.insert(dedupKey, payloadHash, JSON.stringify(payload)));
+  }
   const db = open();
   try {
     const now = Date.now();
@@ -41,42 +45,59 @@ const maxAttempts = 5;
 const leaseMs = 60_000;
 const retentionMs = 86_400_000;
 
-type Job = { key: string; hash: string; created: number; attempts: number; payload: string };
+export type Job = { key: string; hash: string; created: number; attempts: number; payload: string };
+
+function synthetic(payload: Payload) {
+  return payload.consent === true && payload.consentVersion === 'website-enquiry-v1' &&
+    payload.brandSlug === 'reallyenglish' && String(payload.email).endsWith('@example.invalid');
+}
 
 function verifiedPayload(job: Job) {
   try {
     const payload: Payload = JSON.parse(job.payload);
     const { dedupKey, payloadHash } = identity(payload);
-    if (dedupKey === job.key && payloadHash === job.hash && payload.consent === true &&
-        payload.consentVersion === 'website-enquiry-v1' && payload.brandSlug === 'reallyenglish' &&
-        String(payload.email).endsWith('@example.invalid')) return payload;
+    if (dedupKey === job.key && payloadHash === job.hash && synthetic(payload)) return payload;
   } catch { /* Corrupt jobs must never reach the CRM or logs. */ }
 }
 
+function requireLocalCrm() {
+  const url = new URL(process.env.TWENTY_BASE_URL ?? '');
+  if (!['127.0.0.1', '[::1]'].includes(url.hostname) || !['http:', 'https:'].includes(url.protocol) ||
+      url.username || url.password || url.search || url.hash || !process.env.TWENTY_API_KEY ||
+      (process.env.TWENTY_LEAD_OBJECT_API_NAME ?? 'websiteLeads') !== 'websiteLeads') throw Error('local_crm_required');
+}
+
 export async function processOne(now = Date.now()) {
+  if (process.env.CRM_MODE === 'twenty-outbox-postgres') {
+    requireLocalCrm();
+    const pg = await import('./outbox-postgres.ts');
+    const job = await pg.claim(now, now - retentionMs, maxAttempts, now + leaseMs);
+    return deliver(job, now, pg.finish);
+  }
   const db = open();
   try {
-    // Expire abandoned leases at the budget and never send stale enquiries.
     db.prepare(`UPDATE outbox SET state = 'dead', payload = NULL WHERE state = 'queued'
       AND (created <= ? OR (attempts >= ? AND due <= ?))`).run(now - retentionMs, maxAttempts, now);
-    const url = new URL(process.env.TWENTY_BASE_URL ?? '');
-    if (!['127.0.0.1', '[::1]'].includes(url.hostname) || !['http:', 'https:'].includes(url.protocol) ||
-        url.username || url.password || url.search || url.hash || !process.env.TWENTY_API_KEY ||
-        (process.env.TWENTY_LEAD_OBJECT_API_NAME ?? 'websiteLeads') !== 'websiteLeads') throw Error('local_crm_required');
-
-    // One autocommitted claim. Never hold a transaction during HTTP. Attempt
-    // number fences a late worker from overwriting a newer lease's outcome.
+    requireLocalCrm();
     const job = db.prepare(`UPDATE outbox SET attempts = attempts + 1, due = ?
       WHERE key = (SELECT key FROM outbox WHERE state = 'queued' AND due <= ? AND attempts < ?
         ORDER BY due, key LIMIT 1) RETURNING *`).get(now + leaseMs, now, maxAttempts) as Job | undefined;
-    if (!job) return 'idle';
-    const payload = verifiedPayload(job);
-    const status = payload ? (await deliverTwenty(payload, new Date(job.created).toISOString())).status : 409;
-    const state = status === 202 ? 'delivered' : status === 409 || job.attempts >= maxAttempts ? 'dead' : 'queued';
-    const next = now + 10_000 * 2 ** (job.attempts - 1);
-    const result = db.prepare(`UPDATE outbox SET state = ?, due = ?, payload = CASE WHEN ? = 'queued' THEN payload END
-      WHERE key = ? AND state = 'queued' AND attempts = ?`).run(state, next, state, job.key, job.attempts);
-    if (!result.changes) return 'superseded';
-    return state === 'queued' ? 'retry' : state;
+    return await deliver(job, now, (key, attempts, state, next) => {
+      const result = db.prepare(`UPDATE outbox SET state = ?, due = ?, payload = CASE WHEN ? = 'queued' THEN payload END
+        WHERE key = ? AND state = 'queued' AND attempts = ?`).run(state, next, state, key, attempts);
+      return Boolean(result.changes);
+    });
   } finally { db.close(); }
+}
+
+// No transaction during HTTP. The attempt fences late workers after a reclaim.
+async function deliver(job: Job | undefined, now: number,
+  finish: (key: string, attempts: number, state: string, next: number) => boolean | Promise<boolean>) {
+  if (!job) return 'idle';
+  const payload = verifiedPayload(job);
+  const status = payload ? (await deliverTwenty(payload, new Date(job.created).toISOString())).status : 409;
+  const state = status === 202 ? 'delivered' : status === 409 || job.attempts >= maxAttempts ? 'dead' : 'queued';
+  const next = now + 10_000 * 2 ** (job.attempts - 1);
+  if (!await finish(job.key, job.attempts, state, next)) return 'superseded';
+  return state === 'queued' ? 'retry' : state;
 }
