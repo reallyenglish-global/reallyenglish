@@ -1,84 +1,126 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import crypto from 'node:crypto';
+import { isIPv4 } from 'node:net';
 import { isDeepStrictEqual } from 'node:util';
-import { sha256, isHash, isLocale, normalizeRoute, sourceUrl, sanitizeContent, projectPage } from './content-contract';
+import { sha256, isHash, normalizeRoute, sanitizeContent, projectPage } from './content-contract';
 
-type ManifestPage = {
-  key: string; brand: string; path: string; locale: string; title: string; description: string;
-  canonical: string; alternates: unknown[]; contentHtml: string; contentHash: string;
-  source: { url: string; fetchedAt: string; rawHash: string };
-  assets: unknown[];
-  navigation: unknown[]; footer: {html:string;links:unknown[]};
-};
+const brandData = { slug: 'reallyenglish', name: 'ReallyEnglish', logoText: 'reallyenglish', hostname: 'www.reallyenglish.com', primaryColor: '#135b4a', accentColor: '#d8f3e8' };
+const known404 = new Set(['/blog/author/linkedin.com/in/richarddigitaledu', '/blog/author/richard-mchugh/page/linkedin.com/in/richarddigitaledu', '/blog/linkedin.com/in/richarddigitaledu']);
 
-function validPage(row: unknown): row is ManifestPage {
-  if (!row || typeof row !== 'object') return false;
-  const page = row as Partial<ManifestPage>;
-  return typeof page.key === 'string' && /^[a-f0-9]{64}$/.test(page.key) && page.brand === 'reallyenglish' &&
-    typeof page.path === 'string' && page.path.startsWith('/') && !page.path.includes('..') && !page.path.includes('\\\\') &&
-    typeof page.locale === 'string' && typeof page.title === 'string' && typeof page.contentHtml === 'string' &&
-    typeof page.contentHash === 'string' && typeof page.source?.url === 'string' && page.source.url.startsWith('https://www.reallyenglish.com') &&
-    typeof page.source.fetchedAt === 'string' && Array.isArray(page.assets) && Array.isArray(page.alternates);
+// Same canonical JSON as the crawler. Integrity, not independent release approval.
+function canonical(value: any): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  if (value && typeof value === 'object') return `{${Object.keys(value).sort().map(k => `${JSON.stringify(k)}:${canonical(value[k])}`).join(',')}}`;
+  return JSON.stringify(value);
+}
+
+function prepare(item: any) {
+  const page = projectPage({ ...item, externalKey: item.key, sourceUrl: item.source.url });
+  const { fetchedAt, rawHash } = item.source;
+  const footerLinks = item.footer?.links;
+  if (item.brand !== brandData.slug || !isHash(rawHash) || typeof fetchedAt !== 'string' ||
+      new Date(fetchedAt).toISOString() !== fetchedAt || page.path.includes('//') ||
+      normalizeRoute(new URL(page.sourceUrl).pathname) !== page.path ||
+      [page.title, page.locale, page.path, page.sourceUrl, page.canonical].some(s => s.length > 255) ||
+      sanitizeContent(page.contentHtml) !== page.contentHtml || page.footer.html !== item.footer?.html ||
+      !isDeepStrictEqual(page.navigation, item.navigation) || !isDeepStrictEqual(page.alternates, item.alternates) ||
+      !Array.isArray(footerLinks) || !isDeepStrictEqual(projectPage({ ...page, navigation: footerLinks }).navigation, footerLinks) ||
+      !Array.isArray(item.assets) || item.assets.some((a: any) => typeof a?.url !== 'string' || !['missing','remote','blocked'].includes(a.disposition))) {
+    throw new Error('invalid_seed_page');
+  }
+  const data = { ...page, footer: { ...page.footer, links: footerLinks }, assets: item.assets,
+    sourceFetchedAt: fetchedAt, sourceRawHash: rawHash, slug: sha256(page.path).slice(0, 32) };
+  if (JSON.stringify(data).includes('\\u0000')) throw new Error('invalid_seed_text');
+  return data;
+}
+
+function preflight(input: string) {
+  try {
+    const { manifestHash, ...m } = JSON.parse(input);
+    if (m.version !== 1 || m.technicalSuccess !== true || !Array.isArray(m.pages) || !m.pages.length || m.pages.length > 1000 ||
+        !Array.isArray(m.excluded) || !Array.isArray(m.pending) || m.pending.length || !Array.isArray(m.inventoryIssues) || m.inventoryIssues.length ||
+        !Array.isArray(m.failed) || m.failed.some((f: any) => f.status !== 404 || !known404.has(f.path)) ||
+        sha256(canonical(m)) !== manifestHash) throw new Error();
+    const pages = (m.pages as unknown[]).map(prepare);
+    if (new Set(pages.map(p => p.externalKey)).size !== pages.length) throw new Error();
+    return { pages, manifestHash, excluded: m.excluded.length, failed: m.failed.length };
+  } catch {
+    throw new Error('invalid_seed_manifest');
+  }
 }
 
 export async function seedPublicContent(strapi: any) {
   if (process.env.SEED_PUBLIC_CONTENT !== 'true') return;
-  const manifestPath = process.env.PUBLIC_CONTENT_MANIFEST;
-  if (!manifestPath) throw new Error('PUBLIC_CONTENT_MANIFEST is required when seeding is enabled');
-  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-  const known404 = new Set(['/blog/author/linkedin.com/in/richarddigitaledu', '/blog/author/richard-mchugh/page/linkedin.com/in/richarddigitaledu', '/blog/linkedin.com/in/richarddigitaledu']);
-  if (!Array.isArray(manifest.pages) || !manifest.pages.length || manifest.pending?.length || manifest.technicalSuccess !== true || manifest.failed.some((f: any) => f.status !== 404 || !known404.has(f.path))) throw new Error('Public content manifest is incomplete');
-  const pages = manifest.pages as ManifestPage[];
-  if (pages.some((page) => !validPage(page)) || new Set(pages.map((page) => page.key)).size !== pages.length) {
-    throw new Error('Public content manifest contains invalid or duplicate pages');
+  const env = process.env;
+  const host = env.DATABASE_HOST || '';
+  if (env.CI !== 'true' || env.GITHUB_ACTIONS !== 'true' || env.CMS_VERIFY_HOOK !== 'true' || env.HOST !== '127.0.0.1' ||
+      env.DATABASE_CLIENT !== 'postgres' || env.DATABASE_NAME !== 'strapi' || env.DATABASE_URL ||
+      (env.DATABASE_SCHEMA ?? 'public') !== 'public' ||
+      !isIPv4(host) || !/^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/.test(host) || !env.PUBLIC_CONTENT_MANIFEST) {
+    throw new Error('seed_requires_disposable_ci');
   }
-  // Seed/brands first
-  const brands = strapi.documents('api::brand.brand');
-  const brandData = { slug: 'reallyenglish', name: 'ReallyEnglish', logoText: 'reallyenglish', hostname: 'www.reallyenglish.com', primaryColor: '#135b4a', accentColor: '#d8f3e8' };
-  let brand = await brands.findFirst({ filters: { slug: 'reallyenglish' } });
-  if (brand) brand = await brands.update({ documentId: brand.documentId, data: brandData });
-  else brand = await brands.create({ data: brandData });
-  await strapi.documents('api::brand.brand').publish({ documentId: brand.documentId });
+  const batch = preflight(await readFile(env.PUBLIC_CONTENT_MANIFEST, 'utf8'));
+  const { pages, manifestHash, excluded, failed } = batch;
+  const status = await strapi.db.transaction(async ({ trx }: any) => {
+    // Unlike an importer-only mutex this also conflicts with ordinary table writes.
+    await trx.raw('LOCK TABLE public.brands, public.pages IN SHARE ROW EXCLUSIVE MODE NOWAIT');
+    const { rows: [target] } = await trx.raw(`SELECT host(inet_server_addr()) AS host,
+      current_database() AS db, current_schema() AS schema,
+      (SELECT count(*)::int FROM public.brands) AS brands,
+      (SELECT count(*)::int FROM public.pages) AS pages`);
+    if (target.host !== host || target.db !== 'strapi' || target.schema !== 'public') throw new Error('seed_target_mismatch');
 
-  const docs = strapi.documents('api::page.page');
-  const report: Array<{ key: string; documentId: string; contentHash: string; status: string }> = [];
-  for (const item of pages) {
-    // Validate using contract before any DB operation
-    const validated = projectPage({ ...item, externalKey: item.key, sourceUrl: item.source.url, canonical: item.canonical });
-    // Reject unsafe stored markup rather than trusting the importer.
-    const sanitized = sanitizeContent(validated.contentHtml);
-    if (sanitized !== validated.contentHtml) throw new Error(`unsafe_content:${item.path}`);
-    let existing = await docs.findFirst({ filters: { externalKey: validated.externalKey } });
-    if (existing) {
-      // Validate existing document shape too
-      try { await projectPage(existing as any); } catch { /* keep existing, below handles update path */ }
+    const brands = strapi.documents('api::brand.brand');
+    const docs = strapi.documents('api::page.page');
+    const store = strapi.store({ type: 'core', name: 'public-content' });
+    const key = 'seed-v1';
+    const receipt = await store.get({ key });
+    const fresh = receipt === null && target.brands === 0 && target.pages === 0;
+    if (!fresh && (receipt?.manifestHash !== manifestHash || target.brands !== 2 || target.pages !== 2 * pages.length)) {
+      throw new Error('seed_conflict');
     }
-    const data = {
-      externalKey: validated.externalKey, path: validated.path, locale: validated.locale, title: validated.title,
-      description: validated.description, canonical: validated.canonical, alternates: validated.alternates,
-      contentHtml: validated.contentHtml, sourceUrl: validated.sourceUrl, sourceFetchedAt: item.source.fetchedAt,
-      sourceRawHash: item.source.rawHash, contentHash: validated.contentHash, assets: item.assets,
-      navigation: item.navigation, footer: item.footer,
-      slug: crypto.createHash('sha256').update(validated.path).digest('hex').slice(0, 32),
-      brand: { connect: [{ documentId: brand.documentId }] },
-    };
-    if (existing && existing.path !== validated.path) throw new Error(`Manifest key/path mismatch for ${validated.externalKey}`);
-    // Compare persisted source fields, not fetch time or the relation write command.
-    const {sourceFetchedAt, brand: brandRelation, ...managed} = data;
-    if (existing && Object.entries(managed).every(([key,value]) => isDeepStrictEqual(existing[key], value))) {
-      const published = await docs.findFirst({ filters: { externalKey: validated.externalKey }, status: 'published' });
-      if (!published) await docs.publish({ documentId: existing.documentId });
-      report.push({ key: validated.externalKey, documentId: existing.documentId, contentHash: validated.contentHash, status: 'unchanged' });
-      continue;
+    if (fresh) {
+      const brand = await brands.create({ data: { ...brandData } });
+      if (!brand?.documentId) throw new Error('seed_brand_missing');
+      await brands.publish({ documentId: brand.documentId });
+      for (const page of pages) {
+        const created = await docs.create({ data: { ...page, brand: { connect: [{ documentId: brand.documentId }] } } });
+        if (!created?.documentId) throw new Error('seed_page_missing');
+        await docs.publish({ documentId: created.documentId });
+      }
     }
-    const result = existing ? await docs.update({documentId: existing.documentId, data}) : await docs.create({ data });
-    await docs.publish({ documentId: result.documentId });
-    report.push({ key: validated.externalKey, documentId: result.documentId, contentHash: validated.contentHash, status: 'created' });
+
+    // Bind the receipt to actual Strapi output, including defaults, metadata, IDs,
+    // relations and both publication states. Never infer ownership from a body hash.
+    const fingerprints: string[] = [];
+    const identities = new Map<string, string>();
+    for (const status of ['draft', 'published']) {
+      const brandRows = await brands.findMany({ status, populate: ['logo'], limit: 2 });
+      const rows = await docs.findMany({ status, populate: ['brand'], sort: ['externalKey:asc'], limit: pages.length + 1 });
+      if (!Array.isArray(brandRows) || brandRows.length !== 1 || !Array.isArray(rows) || rows.length !== pages.length) throw new Error('seed_conflict');
+      const brand = brandRows[0];
+      const byKey = new Map<string, any>(rows.map(row => [row.externalKey, row]));
+      function check(id: string, row: any) {
+        if (!row?.documentId || (status === 'published' && identities.get(id) !== row.documentId)) throw new Error('seed_conflict');
+        identities.set(id, row.documentId);
+        fingerprints.push(sha256(canonical(JSON.parse(JSON.stringify(row)))));
+      }
+      check('brand', brand);
+      for (const page of pages) {
+        const row = byKey.get(page.externalKey);
+        check(page.externalKey, row);
+        if (row.brand?.documentId !== brand.documentId || row.path !== page.path || row.locale !== page.locale ||
+            row.contentHash !== page.contentHash || row.contentHtml !== page.contentHtml) throw new Error('seed_conflict');
+      }
+    }
+    const value = { manifestHash, snapshot: sha256(canonical(fingerprints)) };
+    if (!fresh && !isDeepStrictEqual(receipt, value)) throw new Error('seed_conflict');
+    if (fresh) await store.set({ key, value });
+    return fresh ? 'created' : 'unchanged';
+  });
+  if (env.PUBLIC_CONTENT_SEED_REPORT) {
+    await mkdir(dirname(env.PUBLIC_CONTENT_SEED_REPORT), { recursive: true });
+    await writeFile(env.PUBLIC_CONTENT_SEED_REPORT, JSON.stringify({ manifestHash, routes: pages.length, excluded, failed, status }));
   }
-  if (process.env.PUBLIC_CONTENT_SEED_REPORT) {
-    await mkdir(dirname(process.env.PUBLIC_CONTENT_SEED_REPORT), {recursive:true});
-    await writeFile(process.env.PUBLIC_CONTENT_SEED_REPORT, JSON.stringify({pages:report}));
-  }
-  strapi.log.info(`Public content seed complete: ${report.length} pages`);
+  strapi.log.info(`Public content seed ${status}: ${pages.length} pages`);
 }

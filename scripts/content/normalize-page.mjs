@@ -55,7 +55,9 @@ export function normalizePage(html, sourceInput) {
     }
     for (const name of Object.keys(el.attribs || {})) if (/^on/i.test(name) || ['style','srcset','srcdoc','nonce'].includes(name)) node.removeAttr(name);
     for (const attr of ['href','src']) {
-      const raw = node.attr(attr); if (!raw) continue;
+      const raw = node.attr(attr);
+      if (raw === undefined) continue;
+      if (!raw.trim()) { node.removeAttr(attr); continue; }
       const safe = safeReference(raw, source.href, { image: attr === 'src' });
       if (safe) node.attr(attr, safe); else node.removeAttr(attr);
     }
