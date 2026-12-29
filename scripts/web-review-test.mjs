@@ -10,7 +10,7 @@ import {join} from 'node:path';
 const host='web.reallyenglish.com';
 async function check(mode,crm,brand,expected,pack='') {
   const server=spawn(process.execPath,['dist/server/entry.mjs'],{env:{...process.env,RE_MIRROR_PREVIEW:'',PUBLIC_CONTENT_MANIFEST:'scripts/redirect-fixture.json',
-    RE_REVIEW_MEDIA:pack,PORT:'0',HOST:'127.0.0.1',CMS_CONTENT_MODE:mode,CRM_MODE:crm,CMS_API_URL:'',
+    RE_REVIEW_MEDIA:pack,RE_REVIEW_COURSE:pack,PORT:'0',HOST:'127.0.0.1',CMS_CONTENT_MODE:mode,CRM_MODE:crm,CMS_API_URL:'',
     BRAND_HOST_MAP:JSON.stringify({[host]:brand,'www.reallyenglish.com':'reallyenglish'})},stdio:['ignore','pipe','inherit']});
   const exit=once(server,'exit');
   const timeout=setTimeout(()=>server.kill('SIGKILL'),20000);
@@ -70,6 +70,27 @@ async function check(mode,crm,brand,expected,pack='') {
         assert.equal(moved.headers.location,'/new?utm_source=mail&utm_campaign=Spring+Sale');
         assert.equal(moved.headers['cache-control'],'no-store');
       }
+      const enabled=expected && Boolean(pack);
+      for(const prefix of ['', '/zh-cn']) {
+        const path=prefix+'/practical-english-starter';
+        const res=await get(path);
+        const $=load(res.html);
+        assert.equal($('main[data-course]').length,Number(enabled),path);
+        if(enabled) {
+          assert.equal(res.status,200);
+          assert.equal($('h1').text(),prefix?'示例':'Sample');
+          assert.equal($('link[rel=canonical]').attr('href'),'https://www.reallyenglish.com'+path);
+          assert.equal($('link[hreflang]').length,2);
+          assert.equal($('main li b, form, iframe').length,0);
+          assert.equal($('main li').first().text(),'<b>lesson</b>');
+          assert.equal($('.contact-link').attr('href'),prefix+'/contact-reallyenglish');
+          assert.equal($('meta[name=robots]').attr('content'),'noindex,nofollow');
+          assert.equal(load((await get('/')).html)('nav a[href="/practical-english-starter"]').length,1);
+        }
+      }
+      assert.equal((await get('/review-media/starter-banner.png')).status,enabled?200:404);
+      assert.equal((await get('/review-media/starter.json')).status,404);
+      assert.equal((await get('/practical-english-starter','www.reallyenglish.com')).html.includes('data-course'),false);
       const production=await get('/?mirror-preview=1','www.reallyenglish.com');
       assert.equal(production.status,mode==='published'?503:200);
       assert.equal(load(production.html)('body.re-mirror').length,0);
@@ -85,6 +106,9 @@ try {
   const {files}=await import('../src/lib/review-files.mjs');
   for (const file of files) await writeFile(join(dir,file),'synthetic');
   await writeFile(join(dir,'quotes.json'),JSON.stringify([{quote:'<b>Test</b>',name:'Test',role:'Reviewer'}]));
+  for(const file of ['starter-banner.png','starter-app.png']) await writeFile(join(dir,file),'synthetic');
+  const sample=title=>({title,overview:'Overview',facts:['<b>lesson</b>'],features:'Features',items:['Item'],about:'About',paragraphs:['Example']});
+  await writeFile(join(dir,'starter.json'),JSON.stringify({en:sample('Sample'),'zh-cn':sample('示例')}));
   await check('demo','demo','reallyenglish',true,dir);
   await check('published','demo','reallyenglish',false,dir);
   await check('demo','twenty','reallyenglish',false,dir);

@@ -1,0 +1,61 @@
+---
+import MirrorHeader from './MirrorHeader.astro';
+import MirrorFooter from './MirrorFooter.astro';
+import '../styles/reallyenglish-mirror.css';
+const {course,lang}=Astro.props;
+const zh=lang==='zh-cn';
+const origin='https://www.reallyenglish.com';
+const path='/practical-english-starter';
+const labels=zh?['口语（Speaking）课文示例','听力（Listening）课文示例','下载混合式教材样本']:
+  ['View a demo speaking lesson','View a demo listening lesson','View sample blended material'];
+---
+<!doctype html>
+<html lang={lang}>
+<head>
+  <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>{course.title} | Reallyenglish</title><meta name="robots" content="noindex,nofollow"/>
+  <link rel="canonical" href={origin+Astro.url.pathname}/>
+  <link rel="alternate" hreflang="en" href={origin+path}/>
+  <link rel="alternate" hreflang="zh-cn" href={origin+'/zh-cn'+path}/>
+</head>
+<body class="re-mirror">
+  <a class="skip-link" href="#main">{zh?'跳至正文':'Skip to content'}</a>
+  <MirrorHeader courseLocale={lang}/>
+  <main id="main" data-course>
+    <img class="banner" src="/review-media/starter-banner.png" alt=""/>
+    <section>
+      <h1>{course.title}</h1>
+      <h2>{course.overview}</h2>
+      <ul>{course.facts.map((fact:string)=><li>{fact.includes(':') ? <><strong>{fact.slice(0,fact.indexOf(':')+1)}</strong>{fact.slice(fact.indexOf(':')+1)}</> : fact}</li>)}</ul>
+      <h2>{course.features}</h2>
+      <ul>{course.items.map((item:string)=><li>{item}</li>)}</ul>
+      <div class="actions">
+        {labels.map(label=><button disabled>{label}</button>)}
+        <small>{zh?'预览版暂不提供课文示例及下载。':'Samples and downloads are unavailable in this preview.'}</small>
+      </div>
+    </section>
+    <img class="lesson" src="/review-media/starter-app.png" alt={zh?'手机上的口语练习步骤':'Speaking exercise sequence in the mobile app'}/>
+    <section>
+      <h2>{course.about}</h2>
+      {course.paragraphs.map((p:string)=><p>{p}</p>)}
+      <a class="trial-button" href={(zh?'/zh-cn':'')+'/contact-reallyenglish'}>{zh?'联系我们':'Contact us'}</a>
+    </section>
+  </main>
+  <MirrorFooter/>
+</body>
+</html>
+<style>
+  main{background:#f1f1f1;color:#222;line-height:1.65;overflow-wrap:anywhere}
+  .banner{height:clamp(250px,21.5vw,380px);width:100%;display:block;object-fit:cover}
+  section{width:min(1080px,90%);margin:auto;padding:clamp(32px,7vw,100px) 0}
+  main h1{font-size:clamp(32px,3.5vw,50px);line-height:1.25;margin:0 0 18px}
+  main h2{font-size:clamp(24px,2.2vw,32px);margin:0 0 20px}
+  main h1,main h2{font-weight:700}
+  section p{margin:0 0 1em}
+  ul{margin:0 0 48px;padding-left:2em;list-style:disc}
+  li{margin-bottom:.25em}
+  .actions{display:grid;justify-items:center;gap:28px;margin-top:70px;text-align:center}
+  .actions button{font-size:12px;font-weight:700;line-height:1.5;letter-spacing:1px;text-transform:uppercase;border:none;background:#268851;color:white;padding:16px 28px;border-radius:32px;cursor:not-allowed}
+  .lesson{width:100%;display:block;background:white}
+  @media(max-width:760px){.banner{height:270px;object-position:left center}section{font-size:17px}.actions{gap:22px}}
+</style>

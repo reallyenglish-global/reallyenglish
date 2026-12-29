@@ -2,14 +2,14 @@ import type {APIRoute} from 'astro';
 import {openAsBlob} from 'node:fs';
 import {join,extname} from 'node:path';
 import {files} from '../../lib/review-files.mjs';
-import {reviewMedia} from '../../lib/review-media';
+import {reviewMedia,reviewCourses,courseFiles} from '../../lib/review-media';
 
 const types:Record<string,string>={'.mp4':'video/mp4','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml'};
 const missing=()=>new Response(null,{status:404,headers:{'Cache-Control':'no-store'}});
 export const GET:APIRoute=async ({params,request})=>{
-  const pack=reviewMedia(request);
   const file=params.file || '';
-  if (!pack || !files.includes(file)) return missing();
+  const pack=courseFiles.includes(file) ? reviewCourses(request) : files.includes(file) ? reviewMedia(request) : undefined;
+  if (!pack) return missing();
   let blob:Blob;
   try {blob=await openAsBlob(join(pack.dir,file));} catch {return missing();}
   const headers=new Headers({'Content-Type':types[extname(file)],'Cache-Control':'private, no-store',

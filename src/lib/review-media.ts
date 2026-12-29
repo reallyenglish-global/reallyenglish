@@ -18,5 +18,25 @@ function openPack(dir:string) {
     return {dir,quotes};
   } catch {return;}
 }
+export const courseFiles = ['starter-banner.png','starter-app.png'];
+type Course = {title:string; overview:string; facts:string[]; features:string; items:string[]; about:string; paragraphs:string[]};
+function openCourses(dir:string) {
+  if (!isAbsolute(dir)) return;
+  try {
+    for (const file of [...courseFiles,'starter.json']) {
+      const stat=lstatSync(join(dir,file));
+      if (!stat.isFile() || !stat.size || stat.size>2*1024*1024) return;
+    }
+    const courses:Record<'en'|'zh-cn',Course>=JSON.parse(readFileSync(join(dir,'starter.json'),'utf8'));
+    const text=(s:unknown)=>typeof s==='string' && s.trim().length>0;
+    for (const c of [courses.en,courses['zh-cn']]) {
+      if (![c.title,c.overview,c.features,c.about].every(text) ||
+          ![c.facts,c.items,c.paragraphs].every(list=>Array.isArray(list) && list.length && list.every(text))) return;
+    }
+    return {dir,courses};
+  } catch {return;}
+}
+const starter=openCourses(process.env.RE_REVIEW_COURSE || '');
+export const reviewCourses=(request:Request)=>isWebReview(request.headers.get('host') || '') ? starter : undefined;
 const pack=openPack(process.env.RE_REVIEW_MEDIA || '');
 export const reviewMedia = (request:Request) => isWebReview(request.headers.get('host') || '') ? pack : undefined;
