@@ -1,4 +1,5 @@
 ---
+import MirrorDemos from './MirrorDemos.astro';
 import MirrorHeader from './MirrorHeader.astro';
 import MirrorFooter from './MirrorFooter.astro';
 import MirrorSearchHead from './MirrorSearchHead.astro';
@@ -9,7 +10,6 @@ interface Props {course:LegacyCourse}
 const {course}=Astro.props;
 const {lang,title,parent}=course;
 const zh=lang==='zh-cn';
-const demo=course.en==='/ielts/listening_reading' && process.env.RE_REVIEW_IELTS_DEMO==='named';
 const origin='https://www.reallyenglish.com';
 const canonical=origin+(zh?course.zh:course.en);
 const lead=Array.from(course.paragraphs[0]);
@@ -32,12 +32,9 @@ const description=lead.length>180 ? lead.slice(0,179).join('').trimEnd()+'…' :
       <div class="wrap"><div class="panel">
         <h1 id="course-title">{title}</h1>
         {course.facts.length>0 && <ul>{course.facts.map(line=><li>{line}</li>)}</ul>}
-        {demo && <a class="lesson-demo" href={`https://demo.learning.re/demo/ielts.php?locale=${zh?'zh-CN':'en'}`}
-          target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" data-astro-prefetch="false">
-          {zh?'体验雅思听力与阅读示范课':'Try the IELTS Listening & Reading demo'} <span aria-hidden="true">↗</span>
-        </a>}
       </div></div>
     </div>
+    <MirrorDemos/>
     {parent!=='practical' && <MirrorCourseLinks parent={parent} zh={zh}/>}
     <div class="wrap content">
       <h2>{course.overview}</h2>
@@ -76,9 +73,6 @@ const description=lead.length>180 ? lead.slice(0,179).join('').trimEnd()+'…' :
   .exam .banner{min-height:500px;background:linear-gradient(115deg,#146340 60%,#197b44 60% 80%,#237d50 80%)}
   .exam .panel,.classic .panel{background:none;padding:0;width:auto}
   .exam .panel ul{list-style:none;border:0;padding:0;font-size:clamp(18px,2vw,26px)}
-  .lesson-demo{display:inline-block;max-width:100%;margin-top:24px;padding:14px 20px;border-radius:6px;background:white;color:#124d31;font-weight:700;text-decoration:none}
-  .lesson-demo:hover{text-decoration:underline}
-  .lesson-demo:focus-visible{outline:3px solid white;outline-offset:5px}
   .classic .banner{min-height:0;background:none;padding:clamp(60px,8vw,110px) 0 22px}
   .classic .panel{color:inherit}
   .classic .banner + .content{padding-top:0}

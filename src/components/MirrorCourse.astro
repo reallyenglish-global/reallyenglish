@@ -1,4 +1,5 @@
 ---
+import MirrorDemos from './MirrorDemos.astro';
 import MirrorCourseLinks from './MirrorCourseLinks.astro';
 import MirrorSearchHead from './MirrorSearchHead.astro';
 import MirrorHeader from './MirrorHeader.astro';
@@ -87,6 +88,7 @@ const factLabel=(line:string)=>line.search(/[:：]/)+1;
         </div>
       </div>
     </div> : <img class="banner" src={'/review-media/'+banner} alt=""/>}
+    <MirrorDemos/>
     {academic && headings.length>0 && <div class="topics">
       <div class="wrap">{headings.map((heading,i)=><a href={'#'+headingId(i)}>{heading.lines[0]}</a>)}</div>
     </div>}

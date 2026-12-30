@@ -1,0 +1,47 @@
+---
+import {courseRoutes} from '../lib/course-routes.mjs';
+import {legacyRoutes} from '../lib/legacy-course-routes.mjs';
+const path=Astro.url.pathname;
+const zh=path.startsWith('/zh-cn/');
+const locale=zh?'zh-CN':'en';
+const key=[...courseRoutes,...legacyRoutes].find(row=>row[2]===path || row[3]===path)?.[0]
+  ?? (path==='/practical-english-starter' || path==='/zh-cn/practical-english-starter'?'starter':
+      path==='/blog/hospitality-english-yes-were-excited-too-sneak-peek-inside'?'hospitality':'');
+const labels={
+  listening:['Listening','听力'],reading:['Reading','阅读'],grammar:['Grammar','语法'],
+  speaking:['Speaking','口语'],writing:['Writing','写作'],sample:['Sample lesson','示范课'],
+  hotel:['Talking about hotel amenities','介绍酒店设施'],
+  one:['Writing · Task 1','写作 · 任务一'],two:['Writing · Task 2','写作 · 任务二'],
+  b1read:['B1 Reading','B1 阅读'],b1listen:['B1 Listening','B1 听力'],
+  words:['WordMine','词汇通'],pronunciation:['Pronunciation','发音']
+};
+type Demo=[string,keyof typeof labels];
+const practical:Demo[]=[['practical-reading','reading'],['practical-listening','listening'],['practical-grammar','grammar']];
+const academic:Demo[]=[['academic-listening','listening'],['academic-reading','reading']];
+const courses:Record<string,Demo[]>={
+  starter:[['starter-speaking','speaking'],['starter-listening','listening']],
+  practical,practicalSeven:practical,academicCourse:academic,academicReading:academic,
+  academicSpeaking:[['academic-speaking','speaking']],academicWriting:[['academic-writing','writing']],
+  hospitality:[['hospitality','hotel']],cabin:[['cabin-crew','sample']],business:[['business-speaking','speaking']],
+  ieltsListening:[['ielts-reading','b1read'],['ielts-listening','b1listen']],
+  ieltsSpeaking:[['ielts-speaking','speaking']],ieltsWriting:[['ielts-writing-one','one'],['ielts-writing-two','two']],
+  kickoff:[['kickoff-reading','reading'],['kickoff-listening','listening']],pronunciation:[['pronunciation','pronunciation']],
+  reading:[['/need2read/lesson.html','reading']],wordmine:[['/wm/','words']],writing:zh?[]:[['/wfb/','writing']]
+};
+const full=process.env.RE_REVIEW_COURSE_DEMOS==='named';
+const demos:Demo[]=full ? courses[key]??[] : key==='ieltsListening' && process.env.RE_REVIEW_IELTS_DEMO==='named' ? [['/demo/ielts.php?locale='+locale,'b1read']] : [];
+---
+{demos.length>0 && <div class="samples" role="group" aria-label={zh?'示范课':'Demo lessons'}>
+  <strong>{zh?'体验示范课':'Try a demo'}</strong>
+  {demos.map(([name,label])=><a class="lesson-demo" href={'https://demo.learning.re'+(name.startsWith('/')?name:`/demo/sample.php?course=${name}&locale=${locale}`)}
+      target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" data-astro-prefetch="false">
+    {labels[label][zh?1:0]} <span aria-hidden="true">↗</span>
+  </a>)}
+</div>}
+<style>
+  .samples{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;background:#f1f6f4;padding:22px 16px;color:#183b31;font-size:18px;line-height:1.4}
+  .samples a.lesson-demo{display:inline-block;box-sizing:border-box;max-width:100%;border-radius:6px;padding:11px 18px;color:white;background:#12563f;font-weight:700;text-decoration:none;overflow-wrap:anywhere}
+  .samples a:hover{text-decoration:underline;background:#0d402f}
+  .samples a:focus-visible{outline:3px solid #154898;outline-offset:3px}
+  @media(max-width:540px){.samples strong{width:100%;text-align:center}}
+</style>

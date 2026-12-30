@@ -1,4 +1,5 @@
 ---
+import MirrorDemos from './MirrorDemos.astro';
 import MirrorHeader from './MirrorHeader.astro';
 import MirrorSearchHead from './MirrorSearchHead.astro';
 import MirrorFooter from './MirrorFooter.astro';
@@ -78,6 +79,7 @@ const readingTime=(post:typeof list[number])=>{
           {rows.slice(lead+1).map(([kind,line])=>kind==='heading'?<h2>{line}</h2>:
             kind==='image'?<img src={image(story.id+'-'+line)} alt="" loading="lazy"/>:
             <p class:list={{item:kind==='item'}}>{kind==='item'?'• ':''}{line}</p>)}
+          <MirrorDemos/>
           {data && <a class="back" href={index}>
             {blog && <img src={image(story.id)} alt="" loading="lazy"/>}
             ← {title}
