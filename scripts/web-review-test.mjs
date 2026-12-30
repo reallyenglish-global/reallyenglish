@@ -401,7 +401,23 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           assert.equal($('.language a[lang="en"]').attr('href'),en);
           assert.equal($('main .contact').attr('href'),(path===en?'':'/zh-cn')+'/contact-reallyenglish');
           if(key==='team') assert.equal($('main article').length,path===en?13:14);
-          if(key==='voices') assert.equal($('main figcaption').first().text(),'Attribution');
+          if(key==='voices') {
+            assert.equal($('main figcaption').first().text(),'Attribution');
+            assert.deepEqual($('.banner blockquote').map((_,el)=>$(el).text()).get(),['<b>Example</b>','Second','Third']);
+            assert.equal($('.banner a').length,3);
+            $('.banner a').each((i,el)=>assert.equal($(el).attr('href'),'#'+$('.banner figure').eq(i).attr('id')));
+            assert.equal($('.voices blockquote').text(),'Fourth');
+            assert.equal($('.voices figcaption span').text(),'Role');
+          }
+          if(key==='values') {
+            assert.deepEqual($('main section').map((_,el)=>$(el).find('p').length).get(),[1,2,2,3]);
+            assert.equal($('.lilac p').first().text(),'Text 6');
+          }
+          if(key==='delivery') {
+            assert.equal($('.feature').length,8);
+            assert.equal($('.feature img').length,8);
+            assert.equal($('.end h2').text(),'Topic');
+          }
         }
         assert.equal((await get(en,'www.reallyenglish.com')).html.includes('data-about'),false);
       }
@@ -465,8 +481,9 @@ try {
   for(const [key] of aboutRoutes){
     about[key]={};
     for(const lang of ['en','zh']){
-      const groups={values:[Array(9).fill('Text')],delivery:Array(9).fill(['Topic','Summary','Paragraph']),
-        team:Array(teamSizes[lang]).fill(['Group','Name','Role','Bio']),voices:[['<b>Example</b>','Attribution']]};
+      const groups={values:[Array.from({length:9},(_,i)=>`Text ${i}`)],delivery:Array(9).fill(['Topic','Summary','Paragraph']),
+        team:Array(teamSizes[lang]).fill(['Group','Name','Role','Bio']),
+        voices:[['<b>Example</b>','Attribution'],['Second','Two'],['Third','Three'],['Fourth','Four','Role']]};
       about[key][lang]={title:'<b>Example</b>',intro:key==='team'?['Summary']:[],groups:groups[key]};
     }
   }
