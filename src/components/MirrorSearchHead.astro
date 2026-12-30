@@ -3,6 +3,7 @@ type Props = {
   locale: string;
   course?: {canonical:string; educationalLevel?:string};
   pageCanonical?: string;
+  resource?: {type:'Article'|'BlogPosting'} | {type:'CollectionPage';items:{name:string;url:string}[]};
   title: string;
   name: string;
   description: string;
@@ -14,7 +15,16 @@ const organization={'@type':'Organization','@id':root+'#organization',name:'Real
 const page={'@type':'WebPage','@id':url+'#webpage',url,inLanguage:locale};
 const common={'@context':'https://schema.org',url,name,description};
 // A localized page describes the course; it doesn't specify the teaching language.
-const schema=course ? {
+const {resource}=Astro.props;
+const schema=resource?.type==='CollectionPage' ? {
+  ...common,...page,'@type':resource.type,
+  mainEntity:{'@type':'ItemList',itemListElement:resource.items.map((item,i)=>({
+    '@type':'ListItem',position:i+1,...item,
+  }))},
+} : resource ? {
+  ...common,'@type':resource.type,'@id':url+'#article',headline:name,
+  inLanguage:locale,mainEntityOfPage:page,publisher:organization,
+} : course ? {
   ...common,'@type':'Course','@id':url+'#course',provider:organization,
   mainEntityOfPage:page,educationalLevel:course.educationalLevel,
 } : {
@@ -30,7 +40,7 @@ const json=JSON.stringify(schema).replace(/</g,'\\u003c');
 <meta property="og:title" content={title}/>
 <meta property="og:description" content={description}/>
 <meta property="og:locale" content={locale==='zh-cn'?'zh_CN':'en_GB'}/>
-<meta property="og:type" content="website"/>
+<meta property="og:type" content={resource && resource.type!=='CollectionPage'?'article':'website'}/>
 <meta property="og:site_name" content={organization.name}/>
 <meta property="og:url" content={url}/>
 <meta name="twitter:card" content="summary"/>
