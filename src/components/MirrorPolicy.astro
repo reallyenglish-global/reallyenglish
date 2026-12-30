@@ -1,0 +1,42 @@
+---
+import PolicyNodes from './PolicyNodes.astro';
+import type {reviewPolicy} from '../lib/policies';
+interface Props {policy:Exclude<ReturnType<typeof reviewPolicy>,Response|undefined>}
+const {title,path,lang,body,alternates}=Astro.props.policy;
+const origin='https://www.reallyenglish.com';
+Astro.response.headers.set('Cache-Control','no-store');
+Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
+Astro.response.headers.set('Referrer-Policy','no-referrer');
+---
+<!doctype html>
+<html lang={lang}>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="robots" content="noindex,nofollow"/>
+  <title>{title}</title>
+  <link rel="canonical" href={origin+path}/>
+  {alternates.map(a=><link rel="alternate" hreflang={a.lang} href={origin+a.href}/>)}
+</head>
+<body>
+  <header><span>Reallyenglish</span>{alternates.filter(a=>a.href!==path).map(a=><a href={a.href} lang={a.lang}>{a.lang==='en'?'English':'简体中文'}</a>)}</header>
+  <main><PolicyNodes nodes={body}/></main>
+</body>
+</html>
+<style>
+  body{margin:auto;max-width:48rem;padding:0 clamp(1rem,4vw,3rem) 5rem;color:#192e48;background:white;font:1rem/1.7 system-ui,sans-serif;overflow-wrap:anywhere}
+  header{display:flex;justify-content:space-between;border-bottom:2px solid #15649b;padding:1.3rem 0;font-weight:700}
+  main :global(h2){font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.25;margin:2rem 0}
+  main :global(:is(h2,h3,h5)){font-weight:700}
+  main :global(:is(h3,h5)){margin-top:1.75rem;font-size:1.1rem}
+  main :global(:is(p,ul,ol)){margin-block:.85rem}
+  main :global(ol){list-style:decimal outside}
+  main :global(ul){list-style:disc outside}
+  main :global(ul ul){list-style-type:circle}
+  main :global(li + li){margin-top:.4rem}
+  main :global(table){border-collapse:collapse;width:100%;table-layout:fixed;font-size:.92rem}
+  main :global(:is(th,td)){padding:.4rem;border:1px solid #a3b7c4;vertical-align:top}
+  main :global(th){background:#eff6fb}
+  main :global(:is(ol,ul)){padding-inline-start:2rem}
+  body :global(a){color:#07578c;text-underline-offset:.18em}
+</style>

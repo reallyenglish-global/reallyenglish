@@ -24,6 +24,8 @@ jobs:
       - run: npm run test:mirror
       - run: node scripts/mirror-isolation-test.mjs
       - run: node scripts/web-review-test.mjs
+      - run: node scripts/policy-test.mjs
+        timeout-minutes: 2
       - run: node --test scripts/redirect-test.mjs
       - run: node --test scripts/snapshot.test.mjs
       - run: node scripts/seed-protection-test.mjs

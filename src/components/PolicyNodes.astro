@@ -1,0 +1,10 @@
+---
+import type {PolicyNode} from '../lib/policies';
+interface Props {nodes:PolicyNode[]}
+const {nodes}=Astro.props;
+---
+{nodes.map(node=>{
+  if(typeof node==='string') return node;
+  const [Tag,attrs,children]=node;
+  return Tag==='br' ? <br/> : <Tag {...attrs}><Astro.self nodes={children}/></Tag>;
+})}
