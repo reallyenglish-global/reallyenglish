@@ -1,4 +1,5 @@
 ---
+import {courseLevel} from '../lib/course-level';
 import MirrorMaterial from './MirrorMaterial.astro';
 import MirrorDemos from './MirrorDemos.astro';
 import MirrorHeader from './MirrorHeader.astro';
@@ -20,7 +21,7 @@ const description=lead.length>180 ? lead.slice(0,179).join('').trimEnd()+'…' :
 <html lang={lang}>
 <head>
   <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <MirrorSearchHead locale={lang} title={`${title} | Reallyenglish`} name={title} description={description} course={{canonical}}/>
+  <MirrorSearchHead locale={lang} title={`${title} | Reallyenglish`} name={title} description={description} course={{canonical,educationalLevel:courseLevel([...course.facts,...course.details])}}/>
   <link rel="canonical" href={canonical}/>
   <link rel="alternate" hreflang="en" href={origin+course.en}/>
   <link rel="alternate" hreflang="zh-cn" href={origin+course.zh}/>
