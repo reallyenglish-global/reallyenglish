@@ -1,15 +1,15 @@
 ---
 const { chinese } = Astro.props;
 const t = chinese ? {
-  title: '联系表单测试', fill: '填入示例', name: '姓名', email: '电子邮箱', company: '公司', message: '留言',
-  notice: '请勿填写个人信息。姓名、邮箱、公司和留言仅供本页试填，不会上传。系统只提交所选主题的虚构示例，不会发送邮件。',
-  topic: '测试主题', course: '课程咨询', partnership: '合作咨询', consent: '我同意提交虚构示例进行测试。',
-  send: '提交测试示例', unavailable: '请启用 JavaScript 后再试。',
+  title: '联系我们', name: '姓名', email: '电子邮箱', company: '公司', message: '留言',
+  notice: '请勿填写个人信息。姓名、邮箱、公司和留言只保留在本页，不会上传。系统仅按所选主题生成测试记录，不会联系你。',
+  topic: '咨询主题', course: '课程咨询', partnership: '合作咨询', consent: '我同意提交所选咨询主题。',
+  send: '提交', unavailable: '请启用 JavaScript 后再试。',
 } : {
-  title: 'Test the contact form', fill: 'Fill example', name: 'Name', email: 'Email', company: 'Company', message: 'Message',
-  notice: 'Do not enter personal data. Your name, email, company and message stay on this page. Only a fictional example for the selected topic is sent. No email will be sent.',
-  topic: 'Test topic', course: 'Course enquiry', partnership: 'Partnership enquiry', consent: 'I agree to send a fictional example for this test.',
-  send: 'Send test example', unavailable: 'Enable JavaScript to try this form.',
+  title: 'Contact us', name: 'Name', email: 'Email', company: 'Company', message: 'Message',
+  notice: 'Do not enter personal information. Your name, email, company and message stay on this page. Only your selected topic is used to create a test record. You won’t receive a reply.',
+  topic: 'Enquiry topic', course: 'Course enquiry', partnership: 'Partnership enquiry', consent: 'I agree to submit the selected topic.',
+  send: 'Submit', unavailable: 'Enable JavaScript to try this form.',
 };
 ---
 <!-- No native submission path, even if the script fails to load. -->
@@ -23,10 +23,9 @@ const t = chinese ? {
         <option value="partnership">{t.partnership}</option>
       </select>
     </label>
-    <button id="review-fill" type="button">{t.fill}</button>
     <div class="fields">
       <label>{t.name}<input id="review-name" autocomplete="off" spellcheck="false" required maxlength="80"/></label>
-      <label>{t.email} (@example.invalid)<input id="review-email" type="email" autocomplete="off" spellcheck="false" required maxlength="100" pattern="[^@]+@example[.]invalid"/></label>
+      <label>{t.email}<input id="review-email" type="email" autocomplete="off" spellcheck="false" required maxlength="100" placeholder="name@example.invalid" pattern="[^@]+@example[.]invalid"/></label>
     </div>
     <label>{t.company}<input id="review-company" autocomplete="off" spellcheck="false" required maxlength="100"/></label>
     <label>{t.message}<textarea id="review-message" autocomplete="off" spellcheck="false" required maxlength="800" rows="3"></textarea></label>
@@ -48,7 +47,6 @@ const t = chinese ? {
   .consent { display: flex; align-items: flex-start; gap: .6rem; }
   input[type=checkbox] { width: 1.25rem; height: 1.25rem; flex: none; margin-top: .2rem; accent-color: #135b4a; }
   button { cursor: pointer; font-weight: 700; }
-  #review-fill { width: fit-content; }
   #review-send { background: #135b4a; color: white; }
   :focus-visible { outline: 3px solid #59309a; outline-offset: 3px; }
   [aria-invalid=true] { outline: 2px solid #992727; }
@@ -64,7 +62,6 @@ const t = chinese ? {
     const locale = zh ? 'zh-cn' : 'en';
     const fieldset = root.querySelector('fieldset')!;
     const topic = root.querySelector<HTMLSelectElement>('#review-topic')!;
-    const fill = root.querySelector<HTMLButtonElement>('#review-fill')!;
     const send = root.querySelector<HTMLButtonElement>('#review-send')!;
     const status = root.querySelector<HTMLElement>('#review-status')!;
     const name = root.querySelector<HTMLInputElement>('#review-name')!;
@@ -93,16 +90,6 @@ const t = chinese ? {
       consent.checked = false;
       send.textContent = initialLabel;
     });
-    fill.addEventListener('click', () => {
-      clearFeedback();
-      name.value = zh ? '测试学员' : 'Sample Learner';
-      email.value = 'learner@example.invalid';
-      company.value = zh ? '示例学校' : 'Example School';
-      message.value = topic.value === 'course'
-        ? (zh ? '想了解英语课程。' : 'I would like to learn about your English courses.')
-        : (zh ? '想了解学校合作方案。' : 'How can our school become a partner?');
-      status.textContent = zh ? '已填入示例，可自行修改。' : 'Example filled. You can edit the fields.';
-    });
     send.addEventListener('click', async () => {
       if (fieldset.disabled) return;
       clearFeedback();
@@ -110,10 +97,10 @@ const t = chinese ? {
         if (!field.value.trim() || !field.validity.valid) {
           return invalid(field, field === email
             ? (zh ? '请使用以 @example.invalid 结尾的测试邮箱。' : 'Use a test email ending in @example.invalid.')
-            : (zh ? '请填写虚构内容，或点击“填入示例”。' : 'Enter a fictional value or choose “Fill example”.'));
+            : (zh ? '请填写此栏，请勿使用真实个人信息。' : 'Complete this field without using personal information.'));
         }
       }
-      if (!consent.checked) return invalid(consent, zh ? '请先同意提交测试示例。' : 'Please agree to send the test example.');
+      if (!consent.checked) return invalid(consent, zh ? '请先同意提交所选主题。' : 'Please agree to submit the selected topic.');
       const selected = topic.value;
       if (selected !== 'course' && selected !== 'partnership') return invalid(topic, zh ? '请选择主题。' : 'Choose a topic.');
       fieldset.disabled = true;
@@ -129,7 +116,7 @@ const t = chinese ? {
         pending = undefined;
         consent.checked = false;
         send.textContent = initialLabel;
-        status.textContent = zh ? '已确认收到测试示例。未发送邮件。' : 'Delivery confirmed for the test example. No email was sent.';
+        status.textContent = zh ? '已确认收到咨询主题。留言未发送。' : 'Topic confirmed. Your message was not sent.';
       } catch {
         status.textContent = zh ? '无法确认提交结果，请重试。' : 'Could not verify delivery. Please try again.';
         send.textContent = zh ? '重试' : 'Retry';
