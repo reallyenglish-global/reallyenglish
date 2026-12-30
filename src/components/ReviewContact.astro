@@ -1,15 +1,17 @@
 ---
-const { chinese } = Astro.props;
+const { chinese, trial } = Astro.props;
 const t = chinese ? {
   title: '联系我们', name: '姓名', email: '电子邮箱', company: '公司', message: '留言',
   notice: '请勿填写个人信息。姓名、邮箱、公司和留言只保留在本页，不会上传。系统仅按所选主题生成测试记录，不会联系你。',
   topic: '咨询主题', course: '课程咨询', partnership: '合作咨询', consent: '我同意提交所选咨询主题。',
   send: '提交', unavailable: '请启用 JavaScript 后再试。',
+  trial: '机构试用申请', cancel: '取消试用申请',
 } : {
   title: 'Contact us', name: 'Name', email: 'Email', company: 'Company', message: 'Message',
   notice: 'Do not enter personal information. Your name, email, company and message stay on this page. Only your selected topic is used to create a test record. You won’t receive a reply.',
   topic: 'Enquiry topic', course: 'Course enquiry', partnership: 'Partnership enquiry', consent: 'I agree to submit the selected topic.',
   send: 'Submit', unavailable: 'Enable JavaScript to try this form.',
+  trial: 'Trial request', cancel: 'Cancel trial request',
 };
 ---
 <!-- No native submission path, even if the script fails to load. -->
@@ -21,8 +23,10 @@ const t = chinese ? {
       <select id="review-topic" autocomplete="off">
         <option value="course">{t.course}</option>
         <option value="partnership">{t.partnership}</option>
+        <option value="trial" selected={trial}>{t.trial}</option>
       </select>
     </label>
+    <button id="review-cancel-trial" type="button" hidden={!trial}>{t.cancel}</button>
     <div class="fields">
       <label>{t.name}<input id="review-name" autocomplete="off" spellcheck="false" required maxlength="80"/></label>
       <label>{t.email}<input id="review-email" type="email" autocomplete="off" spellcheck="false" required maxlength="100" placeholder="name@example.invalid" pattern="[^@]+@example[.]invalid"/></label>
@@ -62,6 +66,7 @@ const t = chinese ? {
     const locale = zh ? 'zh-cn' : 'en';
     const fieldset = root.querySelector('fieldset')!;
     const topic = root.querySelector<HTMLSelectElement>('#review-topic')!;
+    const cancel = root.querySelector<HTMLButtonElement>('#review-cancel-trial')!;
     const send = root.querySelector<HTMLButtonElement>('#review-send')!;
     const status = root.querySelector<HTMLElement>('#review-status')!;
     const name = root.querySelector<HTMLInputElement>('#review-name')!;
@@ -86,9 +91,22 @@ const t = chinese ? {
       field.focus();
     }
     fieldset.addEventListener('input', clearFeedback);
-    topic.addEventListener('change', () => {
+    function changeTopic() {
+      clearFeedback();
       consent.checked = false;
       send.textContent = initialLabel;
+      cancel.hidden = topic.value !== 'trial';
+      const suffix = topic.value === 'trial' ? '?intent=trial' : '';
+      document.querySelectorAll<HTMLAnchorElement>('a[data-review-language]').forEach(link => {
+        link.href = link.pathname + suffix;
+      });
+      history.replaceState(null, '', location.pathname + suffix);
+    }
+    topic.addEventListener('change', changeTopic);
+    cancel.addEventListener('click', () => {
+      topic.value = 'course';
+      changeTopic();
+      topic.focus();
     });
     send.addEventListener('click', async () => {
       if (fieldset.disabled) return;
@@ -102,7 +120,7 @@ const t = chinese ? {
       }
       if (!consent.checked) return invalid(consent, zh ? '请先同意提交所选主题。' : 'Please agree to submit the selected topic.');
       const selected = topic.value;
-      if (selected !== 'course' && selected !== 'partnership') return invalid(topic, zh ? '请选择主题。' : 'Choose a topic.');
+      if (selected !== 'course' && selected !== 'partnership' && selected !== 'trial') return invalid(topic, zh ? '请选择主题。' : 'Choose a topic.');
       fieldset.disabled = true;
       status.textContent = zh ? '正在确认提交结果…' : 'Checking delivery…';
       try {

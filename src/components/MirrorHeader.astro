@@ -13,6 +13,8 @@ const caseIndex=resources && [caseEn,caseZh].includes(Astro.url.pathname);
 const about=reviewAbout(Astro.request);
 const solutions=reviewSolutions(Astro.request);
 const {contactLocale,courseLocale,singleLanguage} = Astro.props;
+const reviewLanguage = contactLocale && Astro.props.trialIntent !== undefined;
+const languageSuffix = Astro.props.trialIntent ? '?intent=trial' : suffix;
 const chinese=/^\/zh-cn(?:\/|$)/.test(Astro.url.pathname);
 const starter=reviewCourses(Astro.request);
 import {reviewCatalogue} from '../lib/catalogue';
@@ -82,10 +84,10 @@ const groups = [
    </svg> : `${language.short} ▾`}
   </summary>
   <div class="dropdown language-menu">
-   <a lang="en" href={target + suffix}>{singleLanguage || courseIndex?'English homepage':'English'}</a>
+   <a lang="en" data-review-language={reviewLanguage || undefined} href={target + languageSuffix}>{singleLanguage || courseIndex?'English homepage':'English'}</a>
    {localPt ? <a lang="pt" href="/pt/" aria-current={portuguese?'page':undefined}>Português</a> :
     <a lang="pt" href="https://www.reallyenglish.com/pt/" rel="noreferrer">{courseIndex?'Português — página inicial ↗':'Português ↗'}</a>}
-   <a lang="zh-cn" href={zhTarget + suffix}>{singleLanguage || courseIndex?'简体中文首页':'简体中文'}</a>
+   <a lang="zh-cn" data-review-language={reviewLanguage || undefined} href={zhTarget + languageSuffix}>{singleLanguage || courseIndex?'简体中文首页':'简体中文'}</a>
    {!suffix && enquiryPage && pilotLocales.map(locale=><a lang={locale} href={enquiryPath(locale,enquiryPage)}>{enquiryText[locale].name}</a>)}
   </div>
  </details>
