@@ -1,0 +1,109 @@
+---
+import MirrorHeader from './MirrorHeader.astro';
+import MirrorFooter from './MirrorFooter.astro';
+import MirrorEnquiryHead from './MirrorEnquiryHead.astro';
+import {courseRoutes,directoryPaths} from '../lib/course-routes.mjs';
+import {enquiryText} from '../lib/enquiry-locales';
+import type {reviewCatalogue} from '../lib/catalogue';
+import type {reviewCourses} from '../lib/review-media';
+import '../styles/reallyenglish-mirror.css';
+
+interface Props {
+  catalogue: NonNullable<ReturnType<typeof reviewCatalogue>>;
+  starter: NonNullable<ReturnType<typeof reviewCourses>>;
+}
+const {catalogue,starter}=Astro.props;
+const zh=Astro.url.pathname===directoryPaths['zh-cn'];
+const locale=zh?'zh-cn':'en';
+const origin='https://www.reallyenglish.com';
+const canonical=origin+directoryPaths[locale];
+const headline=zh?'课程概览':'Courses Overview';
+const groups=[
+  {id:'general',heading:zh?'通用英语':'General English',keys:['starter','practical']},
+  {id:'academic',heading:zh?'学术英语及考试':'Academic & Testing',keys:['toefl','academic','ielts','tracker','kickoff']},
+  {id:'professional',heading:zh?'专业英语':'Business and Professional',keys:['hospitality','writing','reading','wordmine','business','cabin']},
+];
+function excerpt(line:string) {
+  const chars=Array.from(line.trim().replace(/\s+/g,' '));
+  const max=zh?90:180;
+  if(chars.length<=max) return chars.join('');
+  const cut=chars.slice(0,max-1).join('');
+  const complete=cut.match(/^.*(?:[。！？]|[.!?](?=\s))/u);
+  if(complete) return complete[0];
+  return (zh?cut:cut.replace(/\s+\S*$/,'')).trimEnd()+'…';
+}
+// Both packs have already passed their complete bilingual checks. Never infer
+// a translated route from its English slug: some pairs are asymmetric.
+function lookup(key:string) {
+  if(key==='starter') {
+    const course=starter.courses[locale];
+    return {path:(zh?'/zh-cn':'')+'/practical-english-starter',name:course.title,
+      description:excerpt(course.paragraphs[0]),image:'starter-app.png'};
+  }
+  const path=courseRoutes.find(([id])=>id===key)![zh?3:2];
+  const course=catalogue.pages.get(path)!;
+  const part=course.parts.find(p=>p.kind==='paragraph') ?? course.parts.find(p=>p.kind==='list') ?? course.parts[0];
+  return {path,name:course.title,description:excerpt(part.lines[0]),image:course.image};
+}
+const sections=groups.map(group=>({...group,courses:group.keys.map(lookup)}));
+const items=sections.flatMap(section=>section.courses.map(({name,description,path})=>({name,description,url:origin+path})));
+const description=groups.map(group=>group.heading).join(' · ');
+---
+<!doctype html>
+<html lang={locale}>
+<head>
+  <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <MirrorEnquiryHead page="courses" locale={locale} headline={headline} description={description} items={items} canonical={canonical}/>
+  <link rel="canonical" href={canonical}/>
+  {Object.entries(directoryPaths).map(([lang,path])=><link rel="alternate" hreflang={lang} href={origin+path}/>)}
+</head>
+<body class="re-mirror">
+  <a class="skip-link" href="#main">{enquiryText[locale].skip}</a>
+  <MirrorHeader/>
+  <main id="main" data-directory>
+    <div class="intro">
+      <h1>{headline}</h1>
+      <nav aria-label={zh?'课程类别':'Course categories'}>
+        {groups.map(({id,heading})=><a href={'#'+id}>{heading}</a>)}
+      </nav>
+    </div>
+    {sections.map(({id,heading,courses})=><section class="section-inner" aria-labelledby={id}>
+      <h2 id={id}>{heading}</h2>
+      {courses.map(({name,path,description,image})=><article>
+        <img src={'/review-media/'+image} loading="lazy" alt=""/>
+        <div>
+          <h3>{name}</h3>
+          <p>{description}</p>
+          <a href={path}>{zh?'查看更多':'View more'}<span class="sr-only">: {name}</span></a>
+        </div>
+      </article>)}
+    </section>)}
+  </main>
+  <MirrorFooter/>
+</body>
+</html>
+<style>
+  .intro {
+    background:radial-gradient(ellipse 55% 130% at -8% 95%,#6c51af 65%,transparent 65.3%),linear-gradient(120deg,#126956,#24793d);
+    color:white;text-align:center;min-height:calc(66svh - 76px);padding:60px 20px 150px;
+    display:flex;flex-direction:column;justify-content:center;
+  }
+  h1, h2, h3 {font-weight:700;font-synthesis:weight}
+  .intro h1 {font-size:clamp(32.4px,4vw,57.6px);line-height:1.25;margin:0 0 24px;color:inherit}
+  .intro nav a:focus-visible {outline-color:white}
+  .intro nav {display:flex;justify-content:center;gap:10px 30px;flex-wrap:wrap;font-size:21px;text-underline-offset:.25em}
+  section {padding-block:50px 20px;overflow-wrap:anywhere}
+  section h2, article h3 {font-size:clamp(28px,3vw,36px);margin:0}
+  section h2 {padding-bottom:30px;border-bottom:1px solid #ddd;scroll-margin-top:24px}
+  section:lang(zh-cn) h2 {font-size:clamp(32.4px,4vw,57.6px);padding-bottom:64px}
+  article {display:grid;grid-template-columns:23% minmax(0,1fr);gap:28px;padding:28px 0 50px}
+  article img {width:100%;aspect-ratio:2;object-fit:contain;display:block}
+  article p {font-size:18px;margin:12px 0}
+  article a {display:inline-block;padding-block:8px;font-size:clamp(24px,2.5vw,36px);font-weight:bold;color:#6543ae;text-underline-offset:.2em}
+  @media(max-width:760px) {
+    .intro {min-height:calc(72svh - 70px)}
+    .intro nav {flex-direction:column}
+    section:lang(zh-cn) h2 {padding-bottom:50px}
+    article {grid-template-columns:minmax(0,1fr);gap:18px}
+  }
+</style>

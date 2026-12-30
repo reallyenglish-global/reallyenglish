@@ -36,7 +36,7 @@ async function verify(flag,crm,enabled) {
       const port=output.match(/127\.0\.0\.1:(\d+)/)?.[1];
       if (!port) continue;
       const get=(path,host='localhost')=>fetch(`http://${host}:${port}${path}`,{signal:AbortSignal.timeout(5000)});
-      for(const path of ['/','/course','/zh-cn/contact-reallyenglish','/individual-org-direct']) {
+      for(const path of ['/','/course','/all-courses-available','/zh-cn/all-courses-available','/zh-cn/contact-reallyenglish','/individual-org-direct']) {
         const response=await get(path);
         assert.equal(response.status,200,path);
         const $=load(await response.text());
