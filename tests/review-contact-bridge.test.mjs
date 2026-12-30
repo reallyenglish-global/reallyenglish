@@ -100,6 +100,59 @@ test('fixed bilingual topic mapping; changing topic or locale on retry conflicts
   }
   assert.equal(rows.length, 4);
 });
+test('trial intent fixes localized source and message and retains the existing retry identity', async t => {
+  const {rows, calls, send} = await fixture(t);
+  for (const [locale, sourcePath, message] of [
+    ['en', '/individual-org-direct', 'Synthetic organisation trial request. Do not contact.'],
+    ['zh-cn', '/zh-cn/individual-org-direct', '模拟机构试用申请，请勿联系。'],
+  ]) {
+    const input = {...sample(), locale, topic:'trial'};
+    assert.equal(await send(input), 200);
+    const original = {...rows.at(-1)};
+    const {id, consentAt, dedupKey, payloadHash, ...payload} = original;
+    assert.equal(payload.locale, locale);
+    assert.equal(payload.message, message);
+    assert.equal(payload.sourcePath, sourcePath);
+    assert.equal(payload.sourceUrl, 'https://www.reallyenglish.com' + sourcePath);
+    assert.equal(payload.submissionId, digest(`review-contact-v1\0${input.submissionId}`));
+    assert.equal(dedupKey, digest(`reallyenglish\0${payload.submissionId}`));
+    assert.equal(payloadHash, digest(JSON.stringify(payload)));
+    assert.equal(await send(input), 200);
+    for (const topic of ['course','partnership']) assert.equal(await send({...input, topic}), 409);
+    assert.equal(await send({...input, locale:locale === 'en' ? 'zh-cn' : 'en'}), 409);
+    assert.deepEqual(rows.at(-1), original);
+  }
+  assert.equal(calls.filter(c => c.method === 'POST').length, 2);
+  assert.equal(rows.length, 2);
+});
+
+test('trial rejects near matches and client-supplied content or attribution before lookup', async t => {
+  const {send, calls} = await fixture(t);
+  const input = {...sample(), topic:'trial'};
+  for (const topic of ['Trial','trial ',' trial','trial\n','trial-request',['trial'],null]) {
+    assert.equal(await send({...input, topic}), 400);
+  }
+  for (const extra of [{locale:'zh-CN'}, {consent:false}, {sourcePath:'/individual-org-direct'},
+    {sourceUrl:'https://www.reallyenglish.com/individual-org-direct'}, {message:'override'}, {email:'override'}]) {
+    assert.equal(await send({...input, ...extra}), 400);
+  }
+  assert.equal(await send(JSON.stringify(input).replace('{','{"to\\u0070ic":"course",')), 400);
+  assert.equal(calls.length, 0);
+});
+
+test('trial fails closed on altered source fields at creation and retry even with matching hash', async t => {
+  for (const change of [{sourcePath:'/contact-reallyenglish'},
+    {sourceUrl:'https://www.reallyenglish.com/zh-cn/individual-org-direct'}]) {
+    const {send, calls} = await fixture(t, (call, rows) => {
+      if (call.filter && rows.length) return list([{...rows[0], ...change}]);
+    });
+    const input = {...sample(), topic:'trial'};
+    assert.equal(await send(input), 502);
+    assert.equal(await send(input), 502);
+    assert.equal(calls.filter(c => c.method === 'POST').length, 1);
+  }
+});
+
 test('never trusts create acknowledgement, malformed results, partial pages or oversize responses', async t => {
   for (const bad of [row => list([{...row,id:''}]), row => list([{...row, consentAt:'2020-01-01T00:00:00Z'}]),
     row => list([{...row, consent:false}]), row => list([{...row, dedupKey:'other'}]),

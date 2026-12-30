@@ -9,14 +9,22 @@ const host = 'web.reallyenglish.com';
 const origin = `https://${host}`;
 const api = '/api/review-contact';
 const paths = { en: '/contact-reallyenglish', 'zh-cn': '/zh-cn/contact-reallyenglish' };
+const trialPath = path => path.replace('/contact-reallyenglish', '/individual-org-direct');
+const intent = '?intent=trial';
+const help = ['https://learning.re/help/topics/login', 'https://learning.re/feedback/new'];
 const synthetic = { RE_REVIEW_CONTACT: 'synthetic' };
 const id = 'G-' + '0'.repeat(10);
 const calls = [];
 const stub = `
   let count = 0;
   globalThis.fetch = async (url, options) => {
-    process.send({ url, method: options.method, redirect: options.redirect,
-      json: options.headers['Content-Type'], body: JSON.parse(options.body) });
+    // HTTP and IPC are separate streams. Do not return the stub receipt until
+    // the parent has recorded this request, even on a busy CI worker.
+    await new Promise(resolve => {
+      process.once('message', resolve);
+      process.send({ url, method: options.method, redirect: options.redirect,
+        json: options.headers['Content-Type'], body: JSON.parse(options.body) });
+    });
     if (process.env.TEST_RETRY) return Response.json({ delivered: ++count > 1 });
     switch (++count) {
       case 2: return Response.json({ delivered: true }, { status: 202 });
@@ -40,7 +48,10 @@ async function serve(options, test) {
     },
     stdio: ['ignore', 'pipe', 'inherit', 'ipc'],
   });
-  child.on('message', message => calls.push(message));
+  child.on('message', message => {
+    calls.push(message);
+    child.send('recorded');
+  });
   const exit = once(child, 'exit');
   try {
     let log = '';
@@ -73,6 +84,12 @@ for (const flags of [{}, { RE_REVIEW_CONTACT: '1' }]) {
       const $ = load((await request(path)).body);
       assert.equal($('#review-contact').length, 0);
       assert.equal($('[data-review-analytics]').length, 1);
+      const trial = load((await request(trialPath(path))).body);
+      assert.equal(trial('main .trial-button').attr('href'), path);
+      assert.equal(trial('[data-review-analytics]').length, 1);
+      for (const page of [trial, load((await request(path + intent)).body)]) {
+        assert.equal(page('#review-contact, a[href*="intent="], main a[href^="https://learning.re/"]').length, 0);
+      }
     }
   });
 }
@@ -86,6 +103,26 @@ await serve(synthetic, async request => {
     assert.ok(!body.includes(id) && !body.includes('MirrorAnalytics.astro'));
     assert.equal($('#review-contact :is(input, textarea, select):not([autocomplete="off"])').length, 0);
     assert.equal($('#review-send:disabled').length, 1);
+    const trial = load((await request(trialPath(path))).body);
+    assert.equal(trial('main .trial-button').attr('href'), path + intent);
+    assert.match(trial('main').text(), path === paths.en ? /school or employer/ : /学校或雇主/);
+    for (const page of [$, trial]) {
+      assert.equal(page('meta[name=robots]').attr('content'), 'noindex,nofollow');
+      assert.equal(page('[data-review-analytics]').length, 0);
+      for (const href of help) {
+        const link = page(`main a[href="${href}"]`);
+        assert.equal(link.length, 1);
+        assert.equal(link.attr('referrerpolicy'), 'no-referrer');
+        assert.equal(link.attr('rel'), 'noreferrer');
+      }
+    }
+  }
+  for (const prefix of ['/ms-my', '/vi-vn']) {
+    const path = prefix + paths.en;
+    const trial = load((await request(trialPath(path))).body);
+    assert.equal(trial('main .trial-button').attr('href'), path);
+    assert.equal(trial('[data-review-analytics]').length, 1);
+    assert.equal(load((await request(path + intent)).body)('#review-contact').length, 0);
   }
   assert.equal(load((await request('/')).body)('[data-review-analytics]').length, 1);
 });
@@ -100,6 +137,8 @@ await serve(synthetic, async request => {
     redirect: 'error', json: 'application/json', body: valid }]);
   for (const body of ['null', '{', '[]', json + ' '.repeat(513), json.replace('{', '{"topic":"course",'),
     ...[{ consent: false }, { consent: 1 }, { locale: 'zh' }, { topic: ['course'] }, { topic: 'other' },
+      { topic: 'Trial' }, { topic: 'trial ' }, { topic: ['trial'] }, { topic: 'trial', consent: false },
+      { topic: 'trial', intent: 'trial' }, { topic: 'trial', locale: 'ms-my' },
       { email: 'test@example.invalid' }, { submissionId: 'test' }, { submissionId: undefined },
     ].map(changes => JSON.stringify({ ...valid, ...changes }))]) {
     assert.ok((await request(api, body)).status >= 400);
@@ -112,7 +151,13 @@ await serve(synthetic, async request => {
   assert.ok((await request(api)).status >= 400);
   assert.equal(calls.length, 1);
   for (let i = 0; i < 5; i++) assert.equal((await request(api, json)).status, 502);
-  for (let i = 6; i < 12; i++) assert.equal((await request(api, json)).status, 200);
+  for (const locale of Object.keys(paths)) {
+    for (const topic of ['trial', 'course', 'partnership']) {
+      const payload = { ...valid, locale, topic, submissionId: crypto.randomUUID() };
+      assert.equal((await request(api, JSON.stringify(payload))).status, 200, `${locale}: ${topic}`);
+      assert.deepEqual(calls.at(-1).body, payload);
+    }
+  }
   assert.equal((await request(api, json)).status, 429);
 });
 assert.equal(calls.length, 12);
@@ -122,6 +167,117 @@ for (const flags of [{}, { RE_REVIEW_CONTACT: 'true' }, { ...synthetic, CRM_MODE
   await serve(flags, async request => assert.equal((await request(api, json)).status, 404));
 }
 assert.equal(calls.length, 0);
+
+const invalidIntents = ['?intent=Trial', '?intent=trial%20', '?intent=other', '?intent=',
+  '?intent=trial&intent=trial', '?intent=other&intent=trial', '?intent=trial&intent='];
+const mixed = '?extra=LOCAL_QUERY&intent=trial';
+const documents = new Set(Object.values(paths).flatMap(path => [trialPath(path), path, path + intent,
+  path + mixed, ...invalidIntents.map(search => path + search)]));
+
+async function trialFlow(page, locale, path, posts) {
+  const zh = locale === 'zh-cn';
+  const other = zh ? 'en' : 'zh-cn';
+  const topic = page.locator('#review-topic');
+  const consent = page.locator('#review-consent');
+  const inline = page.locator('main a[lang]');
+  const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  async function checkSelection(value) {
+    assert.equal(await topic.inputValue(), value);
+    assert.equal(await consent.isChecked(), false);
+    const suffix = value === 'trial' ? intent : '';
+    assert.equal(await inline.getAttribute('href'), paths[other] + suffix);
+    for (const [lang, target] of Object.entries(paths)) {
+      assert.equal(await page.locator(`.language-menu a[lang="${lang}"]`).getAttribute('href'), target + suffix);
+    }
+    assert.equal(await page.locator('a[href*="LOCAL_QUERY"], .language-menu a:not([lang=en],[lang=zh-cn])[href*="?"]').count(), 0);
+  }
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto(origin + trialPath(path));
+  await fits();
+  const cta = page.locator('main .trial-button');
+  assert.ok(await cta.isVisible());
+  assert.ok(await cta.evaluate(a => a.getBoundingClientRect().bottom <= innerHeight));
+  for (const href of help) assert.ok(await page.locator(`main a[href="${href}"]`).isVisible());
+  await cta.press('Enter');
+  await page.waitForURL(origin + path + intent);
+  await checkSelection('trial');
+  await fits();
+  await inline.focus();
+  for (const href of help) {
+    await page.keyboard.press('Tab');
+    const focused = page.locator('a:focus-visible');
+    assert.equal(await focused.getAttribute('href'), href);
+    assert.ok(await focused.isVisible());
+    assert.ok(await focused.evaluate(a => {
+      const rect = a.getBoundingClientRect();
+      return getComputedStyle(a).outlineStyle !== 'none' && rect.height >= 44 && rect.width > 0
+        && rect.left >= 0 && rect.right <= innerWidth;
+    }));
+  }
+  await page.keyboard.press('Tab');
+  assert.ok(await topic.evaluate(el => el === document.activeElement));
+  await page.click('#review-fill');
+  await consent.check();
+  const cancel = page.getByRole('button', { name: zh ? '取消试用申请' : 'Cancel trial request' });
+  assert.ok(await cancel.isVisible(), 'explicit trial cancellation');
+  await cancel.press('Enter');
+  assert.ok(await topic.evaluate(el => el === document.activeElement));
+  await checkSelection('course');
+  assert.equal(page.url(), origin + path);
+  assert.equal(await cancel.isVisible(), false);
+  assert.doesNotMatch(await page.inputValue('#review-message'), /trial|试用/);
+  await topic.selectOption('trial');
+  await checkSelection('trial');
+  await consent.check();
+  await topic.selectOption('partnership');
+  await checkSelection('partnership');
+  assert.equal(page.url(), origin + path);
+  await inline.click();
+  await page.waitForURL(origin + paths[other]);
+  assert.equal(await topic.inputValue(), 'course');
+  for (const search of invalidIntents) {
+    await page.goto(origin + path + search);
+    await checkSelection('course');
+  }
+  await page.goto(origin + path + mixed);
+  await checkSelection('trial');
+  await consent.check();
+  await inline.click();
+  await page.waitForURL(origin + paths[other] + intent);
+  assert.equal(await topic.inputValue(), 'trial');
+  assert.equal(await consent.isChecked(), false);
+  await page.locator('header .language summary').click();
+  await page.locator(`.language-menu a[lang="${locale}"]`).click();
+  await page.waitForURL(origin + path + intent);
+  await checkSelection('trial');
+  await page.click('#review-fill');
+  assert.match(await page.inputValue('#review-message'), zh ? /试用/ : /trial/);
+  await page.fill('#review-message', 'LOCAL_ONLY_trial');
+  await page.click('#review-send');
+  assert.equal(await consent.getAttribute('aria-invalid'), 'true');
+  assert.equal(posts.length, 4);
+  await consent.check();
+  await page.click('#review-send');
+  await page.locator('#review-status').filter({ hasText: zh ? '已确认' : 'confirmed' }).waitFor();
+  assert.equal(posts.length, 5);
+  const { body, headers } = posts.at(-1);
+  assert.deepEqual(body, { locale, topic: 'trial', consent: true, submissionId: body.submissionId });
+  assert.equal(headers.referer, undefined);
+  assert.deepEqual(calls.at(-1).body, body);
+  await fits();
+
+  await topic.selectOption('partnership');
+  await checkSelection('partnership');
+  assert.equal(await page.inputValue('#review-message'), 'LOCAL_ONLY_trial');
+  await consent.check();
+  await page.click('#review-send');
+  await page.locator('#review-status').filter({ hasText: zh ? '已确认' : 'confirmed' }).waitFor();
+  assert.equal(posts.length, 6);
+  const changed = posts.at(-1).body;
+  assert.deepEqual(changed, { locale, topic: 'partnership', consent: true, submissionId: changed.submissionId });
+  assert.notEqual(changed.submissionId, body.submissionId);
+  assert.deepEqual(calls.at(-1).body, changed);
+}
 
 const { chromium } = await import(process.env.MIRROR_PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({ args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND'] });
@@ -140,9 +296,10 @@ try {
         await page.route('**/*', async route => {
           const req = route.request();
           const url = new URL(req.url());
-          if (url.origin !== origin || url.search || (req.method() === 'GET'
-              ? url.pathname !== path && !url.pathname.startsWith('/_astro/')
-              : req.method() !== 'POST' || url.pathname !== api)) {
+          const allowedGet = req.isNavigationRequest() ? documents.has(url.pathname + url.search)
+            : !url.search && url.pathname.startsWith('/_astro/');
+          if (url.origin !== origin || (req.method() === 'GET' ? !allowedGet
+              : req.method() !== 'POST' || url.pathname !== api || url.search)) {
             unexpected.push(req.url());
             return route.abort();
           }
@@ -153,7 +310,7 @@ try {
               body: '{"delivered":false,"delivered":true}' });
             if (posts.length === 2) return route.fulfill({ status: 202, json: { delivered: true } });
           }
-          const { status, contentType, body } = await request(url.pathname, req.postData() ?? undefined,
+          const { status, contentType, body } = await request(url.pathname + url.search, req.postData() ?? undefined,
             req.method() === 'POST' ? { origin: req.headers().origin, 'content-type': req.headers()['content-type'] } : {});
           await route.fulfill({ status, contentType, body });
         });
@@ -169,6 +326,7 @@ try {
         const consent = page.locator('#review-consent');
         const email = page.locator('#review-email');
         const status = page.locator('#review-status');
+        assert.equal(await page.inputValue('#review-topic'), 'course');
         await page.selectOption('#review-topic', topic);
         await page.click('#review-fill');
         assert.equal(await consent.isChecked(), false);
@@ -204,6 +362,7 @@ try {
         assert.deepEqual(calls.map(call => call.body), posts.slice(2).map(post => post.body));
         assert.equal(page.url(), origin + path);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await trialFlow(page, locale, path, posts);
         assert.ok(await page.evaluate(() => !localStorage.length && !sessionStorage.length));
         assert.deepEqual(unexpected, []);
         await page.close();
@@ -214,4 +373,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log('Review contact: SSR gates, strict relay contract and offline EN/ZH browser checks passed');
+console.log('Review contact: SSR gates, strict relay contract and offline EN/ZH trial, learner help and contact checks passed');

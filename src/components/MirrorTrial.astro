@@ -1,5 +1,6 @@
 ---
-import {reviewSuffix} from '../lib/review';
+import ReviewLearnerHelp from './ReviewLearnerHelp.astro';
+import {syntheticContact,reviewSuffix} from '../lib/review';
 const suffix = reviewSuffix(Astro.request.headers.get('host') || '');
 import '../styles/reallyenglish-mirror.css';
 import styles from '../styles/mirror-enquiry.module.css';
@@ -9,6 +10,8 @@ import MirrorEnquiryHead from './MirrorEnquiryHead.astro';
 import {enquiryText,enquiryPath,type EnquiryLocale} from '../lib/enquiry-locales';
 const lang:EnquiryLocale=Astro.props.locale ?? (Astro.props.chinese?'zh-cn':'en');
 const copy=enquiryText[lang];
+const chinese = lang === 'zh-cn';
+const synthetic = (chinese || lang === 'en') && syntheticContact(Astro.request.headers.get('host') || '');
 const intro=lang==='zh-cn' ? '英语学习数字内容与平台解决方案' : lang==='en' ? 'Digital content and platform solutions for English language learning' : '';
 ---
 <!doctype html>
@@ -19,14 +22,25 @@ const intro=lang==='zh-cn' ? '英语学习数字内容与平台解决方案' : l
 </head>
 <body class="re-mirror">
   <a class="skip-link" href="#main">{copy.skip}</a>
-  <MirrorHeader/>
+  <MirrorHeader excludeAnalytics={synthetic}/>
   <main id="main" class={styles.enquiry}>
-    <h1>{copy.trial}</h1>
-    <div class="request">
-      {intro && <p>{intro}</p>}
-      <p>{copy.request}</p>
-    </div>
-    <p><a class="trial-button" href={enquiryPath(lang,'contact')+suffix}>{copy.contact}</a></p>
+    {synthetic ? <div class="trial-options">
+      <h1>{chinese ? '机构免费试用' : 'Free trials for organisations'}</h1>
+      <p>{chinese ? '学校和企业可申请试用。此预览仅供测试，不会开通试用。' : 'Schools and employers can request a trial. This preview is for testing only and does not grant access.'}</p>
+      <a class="trial-button" href={enquiryPath(lang, 'contact') + '?intent=trial'}>
+        {chinese ? '申请机构试用' : 'Request a trial'}
+      </a>
+      <h2>{chinese ? '个人学习者' : 'Individual learners'}</h2>
+      <p>{chinese ? '我们不直接向个人提供试用。请咨询您的学校或雇主。' : 'We don’t offer trials directly to individuals. Ask your school or employer about access.'}</p>
+      <ReviewLearnerHelp chinese={chinese}/>
+    </div> : <>
+      <h1>{copy.trial}</h1>
+      <div class="request">
+        {intro && <p>{intro}</p>}
+        <p>{copy.request}</p>
+      </div>
+      <p><a class="trial-button" href={enquiryPath(lang,'contact')+suffix}>{copy.contact}</a></p>
+    </>}
   </main>
   <MirrorFooter/>
 </body>
@@ -40,6 +54,10 @@ const intro=lang==='zh-cn' ? '英语学习数字内容与平台解决方案' : l
   }
   h1 { margin: 0 0 20px; font-size: 1.125rem; font-weight: 700; letter-spacing: .12em; }
   p { margin: 0; }
+  .trial-options { max-width: 38rem; margin: auto; background: #175538; border-radius: 10px; padding: 1.25rem; }
+  .trial-options h1 { font-size: 1.5rem; letter-spacing: normal; line-height: 1.25; }
+  .trial-options h2 { font-size: 1.125rem; margin: 0; }
+  .trial-options .trial-button { display: inline-flex; margin-block: 1.25rem; padding: .75rem 1rem; border-radius: 5px; }
   .request {
     max-width: 1080px;
     margin: 0 auto 32px;

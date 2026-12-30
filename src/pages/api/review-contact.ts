@@ -21,7 +21,7 @@ function validate(text: string) {
   // None of the allowed keys or values contains a colon. Reject duplicate keys too.
   if (!data || Array.isArray(data) || Object.keys(data).length !== 4 || text.split(':').length !== 5) return;
   const { locale, topic, consent, submissionId } = data;
-  if ((locale !== 'en' && locale !== 'zh-cn') || (topic !== 'course' && topic !== 'partnership')
+  if ((locale !== 'en' && locale !== 'zh-cn') || (topic !== 'course' && topic !== 'partnership' && topic !== 'trial')
     || consent !== true || typeof submissionId !== 'string'
     || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(submissionId)) return;
   return { locale, topic, consent, submissionId };

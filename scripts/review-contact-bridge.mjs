@@ -6,13 +6,21 @@ import { createHash } from 'node:crypto';
 const endpoint = 'http://127.0.0.1:19372/rest/websiteLeads';
 const sha = value => createHash('sha256').update(value).digest('hex');
 const messages = {
-  en: {course: 'Synthetic course enquiry. Do not contact.', partnership: 'Synthetic partnership enquiry. Do not contact.'},
-  'zh-cn': {course: '模拟课程咨询，请勿联系。', partnership: '模拟合作咨询，请勿联系。'},
+  en: {
+    course: 'Synthetic course enquiry. Do not contact.', partnership: 'Synthetic partnership enquiry. Do not contact.',
+    trial: 'Synthetic organisation trial request. Do not contact.',
+  },
+  'zh-cn': {
+    course: '模拟课程咨询，请勿联系。', partnership: '模拟合作咨询，请勿联系。',
+    trial: '模拟机构试用申请，请勿联系。',
+  },
 };
 
 // Match src/pages/api/leads.ts field order and identity without importing Astro.
 function synthetic({locale, topic, submissionId}) {
-  const sourcePath = locale === 'en' ? '/contact-reallyenglish' : '/zh-cn/contact-reallyenglish';
+  // Canonical path for the declared intent, not a record of a page visit.
+  const path = topic === 'trial' ? '/individual-org-direct' : '/contact-reallyenglish';
+  const sourcePath = locale === 'en' ? path : `/zh-cn${path}`;
   const payload = {
     name: 'Review Synthetic', firstName: 'Review', lastName: 'Synthetic', email: 'review@example.invalid',
     companyName: 'Disposable Review', message: messages[locale][topic], brandSlug: 'reallyenglish',
@@ -29,7 +37,7 @@ function parse(raw) {
   // Four flat scalar members cannot contain any other colon. Reject duplicate
   // keys (including JSON escape aliases) otherwise hidden by JSON.parse.
   if (!data || Object.keys(data).length !== 4 || text.split(':').length !== 5 ||
-      !['en','zh-cn'].includes(data.locale) || !['course','partnership'].includes(data.topic) ||
+      !['en','zh-cn'].includes(data.locale) || !['course','partnership','trial'].includes(data.topic) ||
       data.consent !== true || typeof data.submissionId !== 'string' || !uuid.test(data.submissionId)) throw Error();
   return synthetic(data);
 }

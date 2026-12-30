@@ -1,0 +1,18 @@
+---
+const { chinese } = Astro.props;
+---
+<div class="learner-help">
+  <h2>{chinese ? '已经在学习？' : 'Already a learner?'}</h2>
+  <a href="https://learning.re/help/topics/login" rel="noreferrer" referrerpolicy="no-referrer">
+    {chinese ? '登录帮助' : 'Login help'}
+  </a>
+  <a href="https://learning.re/feedback/new" rel="noreferrer" referrerpolicy="no-referrer">
+    {chinese ? '联系学员支持团队' : 'Contact learner support'}
+  </a>
+</div>
+<style>
+  .learner-help { margin-block: 1.25rem; }
+  h2 { margin: 0; font-size: 1.125rem; }
+  a { display: inline-block; padding-block: .65rem; text-underline-offset: .2em; text-decoration: underline; }
+  a + a { margin-inline-start: 1rem; }
+</style>

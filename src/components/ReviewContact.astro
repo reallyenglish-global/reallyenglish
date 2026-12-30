@@ -1,13 +1,15 @@
 ---
-const { chinese } = Astro.props;
+const { chinese, trial } = Astro.props;
 const t = chinese ? {
   title: '联系表单测试', fill: '填入示例', name: '姓名', email: '电子邮箱', company: '公司', message: '留言',
   notice: '请勿填写个人信息。姓名、邮箱、公司和留言仅供本页试填，不会上传。系统只提交所选主题的虚构示例，不会发送邮件。',
+  trial: '机构试用申请', cancel: '取消试用申请',
   topic: '测试主题', course: '课程咨询', partnership: '合作咨询', consent: '我同意提交虚构示例进行测试。',
   send: '提交测试示例', unavailable: '请启用 JavaScript 后再试。',
 } : {
   title: 'Test the contact form', fill: 'Fill example', name: 'Name', email: 'Email', company: 'Company', message: 'Message',
   notice: 'Do not enter personal data. Your name, email, company and message stay on this page. Only a fictional example for the selected topic is sent. No email will be sent.',
+  trial: 'Trial request', cancel: 'Cancel trial request',
   topic: 'Test topic', course: 'Course enquiry', partnership: 'Partnership enquiry', consent: 'I agree to send a fictional example for this test.',
   send: 'Send test example', unavailable: 'Enable JavaScript to try this form.',
 };
@@ -21,8 +23,10 @@ const t = chinese ? {
       <select id="review-topic" autocomplete="off">
         <option value="course">{t.course}</option>
         <option value="partnership">{t.partnership}</option>
+        <option value="trial" selected={trial}>{t.trial}</option>
       </select>
     </label>
+    <button id="review-cancel-trial" type="button" hidden={!trial}>{t.cancel}</button>
     <button id="review-fill" type="button">{t.fill}</button>
     <div class="fields">
       <label>{t.name}<input id="review-name" autocomplete="off" spellcheck="false" required maxlength="80"/></label>
@@ -64,6 +68,7 @@ const t = chinese ? {
     const locale = zh ? 'zh-cn' : 'en';
     const fieldset = root.querySelector('fieldset')!;
     const topic = root.querySelector<HTMLSelectElement>('#review-topic')!;
+    const cancel = root.querySelector<HTMLButtonElement>('#review-cancel-trial')!;
     const fill = root.querySelector<HTMLButtonElement>('#review-fill')!;
     const send = root.querySelector<HTMLButtonElement>('#review-send')!;
     const status = root.querySelector<HTMLElement>('#review-status')!;
@@ -89,18 +94,42 @@ const t = chinese ? {
       field.focus();
     }
     fieldset.addEventListener('input', clearFeedback);
-    topic.addEventListener('change', () => {
+    let usingExample = false;
+    message.addEventListener('input', () => { usingExample = false; });
+    function fillMessage() {
+      usingExample = true;
+      if (topic.value === 'trial') {
+        message.value = zh ? '我们学校想申请试用。' : 'Our school would like to request a trial.';
+      } else {
+        message.value = topic.value === 'course'
+          ? (zh ? '想了解英语课程。' : 'I would like to learn about your English courses.')
+          : (zh ? '想了解学校合作方案。' : 'How can our school become a partner?');
+      }
+    }
+    function changeTopic() {
+      if (usingExample) fillMessage();
+      clearFeedback();
       consent.checked = false;
       send.textContent = initialLabel;
+      cancel.hidden = topic.value !== 'trial';
+      const suffix = topic.value === 'trial' ? '?intent=trial' : '';
+      document.querySelectorAll<HTMLAnchorElement>('a[data-review-language]').forEach(link => {
+        link.href = link.pathname + suffix;
+      });
+      history.replaceState(null, '', location.pathname + suffix);
+    }
+    topic.addEventListener('change', changeTopic);
+    cancel.addEventListener('click', () => {
+      topic.value = 'course';
+      changeTopic();
+      topic.focus();
     });
     fill.addEventListener('click', () => {
       clearFeedback();
       name.value = zh ? '测试学员' : 'Sample Learner';
       email.value = 'learner@example.invalid';
       company.value = zh ? '示例学校' : 'Example School';
-      message.value = topic.value === 'course'
-        ? (zh ? '想了解英语课程。' : 'I would like to learn about your English courses.')
-        : (zh ? '想了解学校合作方案。' : 'How can our school become a partner?');
+      fillMessage();
       status.textContent = zh ? '已填入示例，可自行修改。' : 'Example filled. You can edit the fields.';
     });
     send.addEventListener('click', async () => {
@@ -115,7 +144,7 @@ const t = chinese ? {
       }
       if (!consent.checked) return invalid(consent, zh ? '请先同意提交测试示例。' : 'Please agree to send the test example.');
       const selected = topic.value;
-      if (selected !== 'course' && selected !== 'partnership') return invalid(topic, zh ? '请选择主题。' : 'Choose a topic.');
+      if (selected !== 'course' && selected !== 'partnership' && selected !== 'trial') return invalid(topic, zh ? '请选择主题。' : 'Choose a topic.');
       fieldset.disabled = true;
       status.textContent = zh ? '正在确认提交结果…' : 'Checking delivery…';
       try {
