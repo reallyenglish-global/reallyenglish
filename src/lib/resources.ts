@@ -39,8 +39,31 @@ function open(dir:string){
 }
 const pack=open(process.env.RE_REVIEW_RESOURCES || '');
 export const reviewResources=(request:Request)=>isWebReview(request.headers.get('host') || '') ? pack : undefined;
+// The source has a self-canonical English case outside its published case index.
+const supplementPath='/case-study-kio-university-0-0-4';
+function openSupplement(dir:string){
+  if(!isAbsolute(dir)) return;
+  try {
+    const file=join(dir,'case.json');
+    const stat=lstatSync(file);
+    if(!lstatSync(dir).isDirectory() || !stat.isFile() || !stat.size || stat.size>64*1024) return;
+    const value=JSON.parse(readFileSync(file,'utf8'));
+    const {title,sector,rows}=value;
+    if(Object.keys(value).length!==3 || !text(title) || !text(sector) || !Array.isArray(rows) || !rows.length) return;
+    for(const row of rows){
+      if(!Array.isArray(row) || row.length!==2 || !['text','heading','item'].includes(row[0]) || !text(row[1])) return;
+    }
+    return {id:'supplement',title,category:sector,rows:rows as Article['rows']};
+  } catch {return;}
+}
+let supplement:ReturnType<typeof openSupplement> | null;
 export function resourcePage(request:Request,path:string){
-  const data=reviewResources(request);
-  if(!data || (!indexes.includes(path) && !data.stories.has(path))) return;
-  return {path,data};
+  if(!isWebReview(request.headers.get('host') || '')) return;
+  if(path===supplementPath){
+    supplement ??= openSupplement(process.env.RE_REVIEW_CASE_SUPPLEMENT || '') ?? null;
+    if(supplement) return {path,data:pack,story:supplement};
+    return;
+  }
+  if(!pack || (!indexes.includes(path) && !pack.stories.has(path))) return;
+  return {path,data:pack,story:pack.stories.get(path)};
 }
