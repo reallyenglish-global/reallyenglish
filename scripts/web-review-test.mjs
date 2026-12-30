@@ -21,6 +21,37 @@ const legacy=Object.fromEntries(legacyRoutes.map(([key])=>[key,Object.fromEntrie
   title:`Legacy ${key} ${lang}`,facts:['First fact'],overview:'Overview',details:['Item'],note:'',
   features:'Features',highlights:[hostile],about:'Background',paragraphs:['Example '+hostile],
 }]))]));
+function checkResource($,path) {
+  const url=origin+(path==='/blog/page/1'?'/blog':path);
+  const listing=indexes.includes(path);
+  assert.equal($('head script[type="application/ld+json"]').length,1,path);
+  const raw=$('head script[type="application/ld+json"]').text();
+  assert.doesNotMatch(raw,/<|review-media|unpublished-sentinel/);
+  assert.equal($('#injected').length,0);
+  const record=JSON.parse(raw);
+  assert.equal(record.url,url);
+  assert.equal(record.inLanguage,$('html').attr('lang'));
+  assert.equal(record.name,$('main h1').text());
+  assert.equal(record['@type'],listing?'CollectionPage':path.startsWith('/blog/')?'BlogPosting':'Article');
+  assert.equal($('meta[property="og:type"]').attr('content'),listing?'website':'article');
+  assert.equal($('meta[property="og:url"]').attr('content'),url);
+  assert.ok(record.description && [...record.description].length<=180);
+  for(const selector of ['meta[name=description]','meta[property="og:description"]','meta[name="twitter:description"]']) {
+    assert.equal($(selector).length,1);
+    assert.equal($(selector).attr('content'),record.description);
+  }
+  if(listing) {
+    const expected=$('main .cards h2 a').toArray().map((a,i)=>({
+      '@type':'ListItem',position:i+1,name:$(a).text(),url:origin+$(a).attr('href'),
+    }));
+    assert.deepEqual(record.mainEntity,{'@type':'ItemList',itemListElement:expected});
+  } else {
+    assert.equal(record.headline,record.name);
+    assert.equal(record.mainEntityOfPage.url,url);
+    assert.equal(record.description,$('article.story p:not(.meta)').first().text());
+    for(const key of ['author','datePublished','dateModified','aggregateRating','offers']) assert.ok(!(key in record));
+  }
+}
 function checkSearch($,path,description) {
   const one=selector=>{
     const nodes=$(`head ${selector}`);
@@ -619,6 +650,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
       assert.equal(extraPage('main[data-resource="cases"]').length,Number(showExtra),extraPath);
       if(showExtra){
         assert.equal(extra.status,200);
+        checkResource(extraPage,extraPath);
         assert.equal(extraPage('main h1').text(),'<b>Supplement</b>');
         assert.equal(extraPage('main aside p').text(),'Sector: Example');
         assert.equal(extraPage('main article p').first().text(),'<b>Body</b>');
@@ -641,6 +673,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
         const $=load(html);
         assert.equal($('main[data-resource]').length,Number(hasResources),path);
         if(!hasResources) continue;
+        checkResource($,path);
         assert.equal(status,200);
         assert.equal($('form,iframe,main b').length,0);
         assert.equal($('meta[name=robots]').attr('content'),'noindex,nofollow');

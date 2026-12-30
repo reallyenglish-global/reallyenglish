@@ -1,5 +1,6 @@
 ---
 import MirrorHeader from './MirrorHeader.astro';
+import MirrorSearchHead from './MirrorSearchHead.astro';
 import MirrorFooter from './MirrorFooter.astro';
 import type {resourcePage} from '../lib/resources';
 import {caseEn,caseZh,blogPages} from '../lib/resource-routes.mjs';
@@ -28,6 +29,14 @@ const columns=blog ? [cards] : [cards.slice(0,split),cards.slice(split)];
 const rows=story?.rows ?? [];
 const sector=blog ? -1 : rows.findIndex(([kind,line])=>kind==='text' && /^(Sector|行业)\s*[:：]/i.test(line));
 const lead=sector>=0 && rows.slice(0,sector).every(([kind])=>kind==='heading') ? sector : -1;
+// Only summarize rendered prose, never image identifiers or card-only copy on detail pages.
+const name=story?.title ?? title ?? '';
+const items=cards.map(card=>({name:blog?card.title:card.summary,url:origin+card.path}));
+const prose=rows.slice(lead+1).find(([kind])=>kind==='text')?.[1];
+const excerpt=story ? prose || name : blog ?
+  [all?'All posts':`${name} · ${page+1}`,...items.map(item=>item.name)].join(' — ') : intro?.sub || name;
+const chars=Array.from(excerpt.replace(/\s+/g,' ').trim());
+const description=chars.length>180 ? chars.slice(0,179).join('').trimEnd()+'…' : chars.join('');
 const shortCase=story && ['cases0','cases8','china1','china2'].includes(story.id);
 const readingTime=(post:typeof list[number])=>{
   const words=post.rows.reduce((sum,[kind,line])=>sum+(kind==='image'?0:line.trim().split(/\s+/).length),0);
@@ -38,8 +47,9 @@ const readingTime=(post:typeof list[number])=>{
 <html lang={lang}>
 <head>
   <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>{story?.title || title}{blog && !story && !all ? ` · ${page+1}`:''} | Reallyenglish</title>
-  <meta name="robots" content="noindex,nofollow"/>
+  <MirrorSearchHead locale={lang} name={name} description={description} pageCanonical={origin+canonical}
+    title={`${name}${blog && !story && !all ? ` · ${page+1}`:''} | Reallyenglish`}
+    resource={story ? {type:blog?'BlogPosting':'Article'} : {type:'CollectionPage',items}}/>
   <link rel="canonical" href={origin+canonical}/>
   {paired && <><link rel="alternate" hreflang="en" href={origin+caseEn}/><link rel="alternate" hreflang="zh-cn" href={origin+caseZh}/></>}
 </head>
