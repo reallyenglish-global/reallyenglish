@@ -2,9 +2,12 @@
 import {reviewSuffix} from '../lib/review';
 import {reviewMedia} from '../lib/review-media';
 const zh=!!Astro.props.chinese;
+const headline=zh?'帮助人们自信地用英语交流':'Passionate about helping people communicate in English';
+const description=zh?'英语学习数字内容与平台解决方案':'Digital content and platform solutions for English language learning';
 const pack=reviewMedia(Astro.request);
 const suffix = reviewSuffix(Astro.request.headers.get('host') || '');
 import '../styles/reallyenglish-mirror.css';
+import MirrorSearchHead from './MirrorSearchHead.astro';
 import MirrorHeader from './MirrorHeader.astro';
 import MirrorFooter from './MirrorFooter.astro';
 import MirrorHomeSections from './MirrorHomeSections.astro';
@@ -14,9 +17,8 @@ import MirrorTestimonials from './MirrorTestimonials.astro';
 <html lang={zh?'zh-cn':'en'}>
 <head>
  <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
- <meta name="description" content={zh?'英语学习数字内容与平台解决方案':'Digital content and platform solutions for English language learning'}/>
- <meta name="robots" content="noindex,nofollow"/>
- <title>ReallyEnglish — {zh?'英语学习解决方案':'English learning solutions'}</title>
+ <MirrorSearchHead locale={zh?'zh-cn':'en'} name={headline} description={description}
+   title={zh?'ReallyEnglish — 英语学习解决方案':'ReallyEnglish — English learning solutions'}/>
 </head>
 <body class="re-mirror">
  <a class="skip-link" href="#main">{zh?'跳至正文':'Skip to content'}</a>
@@ -28,7 +30,7 @@ import MirrorTestimonials from './MirrorTestimonials.astro';
     <video class="hero-video" muted playsinline loop preload="none" aria-hidden="true" poster="/review-media/hero-poster.jpg" src="/review-media/hero-background.mp4"></video>
    </>}
    <div class="hero-shade"></div>
-   <div class="hero-copy"><h1 id="hero-title">{zh?'帮助人们自信地用英语交流':'Passionate about helping people communicate in English'}</h1><p>{zh?'英语学习数字内容与平台解决方案':'Digital content and platform solutions for English language learning'}</p><a class="trial-button" href={(zh?'/zh-cn':'')+'/individual-org-direct' + suffix}>{zh?'免费试用':'START A FREE TRIAL'}</a></div>
+   <div class="hero-copy"><h1 id="hero-title">{headline}</h1><p>{description}</p><a class="trial-button" href={(zh?'/zh-cn':'')+'/individual-org-direct' + suffix}>{zh?'免费试用':'START A FREE TRIAL'}</a></div>
    {pack ? <button type="button" class="motion-control">{zh?'播放背景视频':'Play background'}</button> : null}
   </section>
   <MirrorTestimonials quotes={pack?.quotes}/>

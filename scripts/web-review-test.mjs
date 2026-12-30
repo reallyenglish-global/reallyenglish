@@ -12,6 +12,53 @@ import {solutions,solutionFiles} from '../src/lib/solution-routes.mjs';
 import {aboutRoutes,aboutFiles,teamSizes} from '../src/lib/about-routes.mjs';
 import {articles,indexes,resourceFiles,caseEn,caseZh} from '../src/lib/resource-routes.mjs';
 const host='web.reallyenglish.com';
+const hostile='" & </script><span id="injected">bad</span><script>bad()</script>';
+const origin='https://www.reallyenglish.com';
+function checkSearch($,path,description) {
+  const one=selector=>{
+    const nodes=$(`head ${selector}`);
+    assert.equal(nodes.length,1,`${path}: expected one ${selector}`);
+    return nodes;
+  };
+  const locale=$('html').attr('lang');
+  const title=one('title').text();
+  assert.equal(one('meta[name=robots]').attr('content'),'noindex,nofollow');
+  assert.equal(one('meta[name=description]').attr('content'),description);
+  for(const [property,value] of Object.entries({title,description,type:'website',url:origin+path,site_name:'ReallyEnglish',locale:locale==='zh-cn'?'zh_CN':'en_GB'})) {
+    assert.equal(one(`meta[property="og:${property}"]`).attr('content'),value);
+  }
+  for(const [name,value] of Object.entries({card:'summary',title,description})) {
+    assert.equal(one(`meta[name="twitter:${name}"]`).attr('content'),value);
+  }
+  assert.equal($('#injected').length,0);
+  const raw=one('script[type="application/ld+json"]').text();
+  assert.doesNotMatch(raw,/<|unpublished-sentinel|review-media/);
+  const schema=JSON.parse(raw);
+  assert.equal(schema['@context'],'https://schema.org');
+  assert.equal(schema.url,origin+path);
+  assert.equal(schema.name,$('main h1').text());
+  assert.equal(schema.description,description);
+  const org={'@type':'Organization','@id':origin+'/#organization',name:'ReallyEnglish',url:origin+'/'};
+  if($('main[data-course]').length) {
+    assert.equal(one('link[rel=canonical]').attr('href'),schema.url);
+    assert.equal($('main').attr('aria-labelledby'),$('main h1').attr('id'));
+    assert.ok($('main h1').attr('id'));
+    assert.equal(schema['@type'],'Course');
+    assert.equal(schema['@id'],schema.url+'#course');
+    assert.deepEqual(schema.provider,org);
+    assert.equal(schema.inLanguage,undefined,'page locale does not establish instruction language');
+    assert.equal(schema.mainEntityOfPage.inLanguage,locale);
+    assert.equal(schema.mainEntityOfPage.url,schema.url);
+    for(const field of ['offers','aggregateRating','review']) assert.ok(!(field in schema));
+  } else {
+    assert.equal(schema['@type'],'WebPage');
+    assert.equal(schema.inLanguage,locale);
+    assert.equal(schema.isPartOf['@type'],'WebSite');
+    assert.equal(schema.isPartOf['@id'],origin+'/#website');
+    assert.deepEqual(schema.isPartOf.publisher,org);
+  }
+  return schema;
+}
 async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,validSolutions=true,validAbout=true,validResources=true) {
   const server=spawn(process.execPath,['dist/server/entry.mjs'],{env:{...process.env,RE_MIRROR_PREVIEW:'',PUBLIC_CONTENT_MANIFEST:'scripts/redirect-fixture.json',
     RE_REVIEW_RESOURCES:pack,RE_REVIEW_ABOUT:pack,RE_REVIEW_SOLUTIONS:pack,RE_REVIEW_CATALOGUE:catalogue,RE_REVIEW_MEDIA:pack,RE_REVIEW_COURSE:pack,PORT:'0',HOST:'127.0.0.1',CMS_CONTENT_MODE:mode,CRM_MODE:crm,CMS_API_URL:'',
@@ -51,6 +98,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           assert.equal($('.language a[lang="zh-cn"]').attr('href'),zh?path:path==='/'?'/zh-cn':'/zh-cn'+path);
           assert.equal($('.language a[lang="en"]').attr('href'),zh?path.slice(6)||'/':path);
           assert.equal($('.footer-sites a[lang]').attr('href'),zh?'/':'/zh-cn');
+          if(path==='/' || path==='/zh-cn') checkSearch($,path,$('.hero-copy p').text());
           if (path==='/') {
             assert.ok(html.includes('ReallyEnglish'));
             assert.equal($('video').length,Number(Boolean(pack)));
@@ -182,12 +230,17 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
       const enabled=expected && Boolean(pack);
       for(const prefix of ['', '/zh-cn']) {
         const path=prefix+'/practical-english-starter';
-        const res=await get(path);
+        const res=await get(path+'?utm_source=test');
         const $=load(res.html);
         assert.equal($('main[data-course]').length,Number(enabled),path);
         if(enabled) {
           assert.equal(res.status,200);
           assert.equal($('h1').text(),prefix?'示例':'Sample');
+          const facts=$('main ul[aria-labelledby]').first().find('li').toArray().map(li=>$(li).text());
+          assert.deepEqual(facts.slice(1),prefix?['水平级别：初级','课文数量：12']:['Level: A1','Lessons: 12']);
+          assert.equal($('main p').first().text(),hostile);
+          const schema=checkSearch($,path,[...facts.slice(1),hostile].join(' · '));
+          assert.equal(schema.educationalLevel,prefix?'初级':'A1');
           assert.equal($('link[rel=canonical]').attr('href'),'https://www.reallyenglish.com'+path);
           assert.equal($('link[hreflang]').length,2);
           assert.equal($('main li b, form, iframe').length,0);
@@ -212,6 +265,12 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           assert.equal(status,200);
           assert.equal($('html').attr('lang'),path===en?locale:'zh-cn');
           assert.equal($('main li').text(),'<b>demo</b>');
+          assert.equal($('main h1').text(),(path===zh?'示例 ':'')+key+' '+hostile);
+          const excerpt=key==='cabin'?$('main li').text():$('main p').first().text();
+          const schema=checkSearch($,path,`${$('main h1').text()} — ${excerpt}`);
+          assert.equal(schema.educationalLevel,undefined);
+          assert.equal($(`link[hreflang="${locale}"]`).attr('href'),origin+en);
+          assert.equal($('link[hreflang="zh-cn"]').attr('href'),origin+zh);
           assert.equal($('form,iframe,main b').length,0);
           assert.equal($('link[rel=canonical]').attr('href'),'https://www.reallyenglish.com'+path);
           assert.equal($('.language a[lang="zh-cn"]').attr('href'),zh);
@@ -312,7 +371,7 @@ try {
   for (const file of files) await writeFile(join(dir,file),'synthetic');
   await writeFile(join(dir,'quotes.json'),JSON.stringify([{quote:'<b>Test</b>',name:'Test',role:'Reviewer'}]));
   for(const file of ['starter-banner.png','starter-app.png']) await writeFile(join(dir,file),'synthetic');
-  const sample=title=>({title,overview:'Overview',facts:['<b>lesson</b>'],features:'Features',items:['Item'],about:'About',paragraphs:['Example']});
+  const sample=title=>({title,overview:'Overview',facts:['<b>lesson</b>',...(title==='示例'?['水平级别：初级','课文数量：12']:['Level: A1','Lessons: 12'])],features:'Features',items:['Item'],about:'About',paragraphs:[hostile],draft:'unpublished-sentinel'});
   await writeFile(join(dir,'starter.json'),JSON.stringify({en:sample('Sample'),'zh-cn':sample('示例')}));
   const sampleSection={title:'Section',body:['Sample']};
   const intro={title:'Case studies',sub:'Examples'};
@@ -342,8 +401,8 @@ try {
   await writeFile(join(dir,'solutions.json'),JSON.stringify(pages));
   const book={};
   for(const [key] of courseRoutes) {
-    const page={title:key,blocks:[['h2','Section'],['li','<b>demo</b>']],banner:`course-${key}-banner-en.webp`,image:`course-${key}-app-en.webp`};
-    book[key]={en:page,zh:page};
+    const page={title:key+' '+hostile,draft:'unpublished-sentinel',blocks:[['h2','Section'],['li','<b>demo</b>'],...(key==='cabin'?[]:[['p','Example paragraph']])],banner:`course-${key}-banner-en.webp`,image:`course-${key}-app-en.webp`};
+    book[key]={en:page,zh:{...page,title:'示例 '+page.title}};
     for(const name of [page.banner,page.image]) await writeFile(join(dir,name),'fixture');
   }
   await writeFile(join(dir,'catalogue.json'),JSON.stringify(book));
