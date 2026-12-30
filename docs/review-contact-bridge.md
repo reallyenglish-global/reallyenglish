@@ -31,4 +31,4 @@ Global per process: 24 admitted requests per rolling 60 seconds (including inval
 MISE_OFFLINE=1 mise exec node@24.22.3 -- node --test tests/review-contact-bridge.test.mjs tests/content/twenty-schema.test.mjs
 ```
 
-The tests use ephemeral IPv4 loopback listeners and an injected offline Twenty transport. They do not use credentials, exercise a deployed proxy, or verify a live sandbox. No workflow changes.
+The tests use ephemeral IPv4 loopback listeners and an injected offline Twenty transport. They do not use credentials, exercise a deployed proxy, or verify a live sandbox. Full-site CI runs these adapter checks and the browser test with a stubbed relay before provisioning its disposable services.
