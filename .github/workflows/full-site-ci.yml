@@ -50,6 +50,11 @@ jobs:
         run: |
           npm run build
           npm run build --prefix apps/cms
+      - name: Check preview consent with a local Google tag stub
+        run: node scripts/review-analytics-test.mjs
+        timeout-minutes: 3
+        env:
+          MIRROR_PLAYWRIGHT_MODULE: '@playwright/test'
       - name: Generate disposable secrets
         run: |
           node --input-type=module <<'JS'

@@ -36,6 +36,8 @@ async function check(data,expected,env={}) {
 }
 try {
   await check(null,404);await check(pack,200);await check(pack,404,{RE_REVIEW_POLICIES:''});
+  // Policy pages must remain script-free even with preview analytics configured.
+  await check(pack,200,{RE_REVIEW_GA4:'1',RE_REVIEW_GA4_TEST_ID:'G-'+'0'.repeat(10)});
   await check(pack,404,{CRM_MODE:'disabled'});
   await check(pack,404,{BRAND_HOST_MAP:JSON.stringify({[host]:'other'})});
   await check(pack,503,{CMS_CONTENT_MODE:'published',CMS_API_URL:''});

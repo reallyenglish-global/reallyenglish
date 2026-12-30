@@ -1,5 +1,6 @@
 ---
-import {reviewSuffix} from '../lib/review';
+import {isWebReview,reviewSuffix} from '../lib/review';
+import MirrorAnalytics from './MirrorAnalytics.astro';
 import {reviewPortuguese} from '../lib/portuguese';
 const suffix = reviewSuffix(Astro.request.headers.get('host') || '');
 import {reviewCourses,reviewMedia} from '../lib/review-media';
@@ -37,6 +38,11 @@ const enquiryPage=courseIndex?'courses':home?'home':trial?'trial':contactLocale?
 const homePath=portuguese?'/pt/':enquiryPath(pilot?.locale ?? (chinese?'zh-cn':'en'),'home');
 const published = Astro.slots.has('navigation');
 const standardNav = !published && !pilot;
+const testId = process.env.RE_REVIEW_GA4_TEST_ID;
+const analytics = !published && isWebReview(Astro.request.headers.get('host') || '')
+  && process.env.RE_REVIEW_GA4 === '1' && testId && /^G-[A-Z0-9]{10}$/.test(testId)
+  && !Astro.url.search && Astro.request.headers.get('Sec-GPC') !== '1'
+  && Astro.request.headers.get('DNT') !== '1';
 const groups = [
  {label:'COURSES',links:['English for Cabin Crew','English for Hospitality','Practical English, New edition','Practical English Starter','TOEFL ITP® Practice tests','Academic English','Business Speaking','IELTS Preparation','Tracker for the TOEIC','Kickoff for the TOEIC','Writing for Business','Need to Read','Wordmine 2']},
  {label:'SOLUTIONS',links:['Blended learning solution','Sector solutions']},
@@ -86,6 +92,7 @@ const groups = [
  <a class="trial-button header-trial" href={enquiryPath(pilot?.locale ?? (chinese?'zh-cn':'en'),'trial')+suffix}>{language.trial}</a>
  </>}
 </header>
+{analytics && <MirrorAnalytics id={testId} locale={pilot?.locale ?? (portuguese ? 'pt' : chinese ? 'zh-cn' : 'en')}/>}
 <style>
  .re-mirror .language summary{font-size:15px;font-weight:700;white-space:nowrap;padding:10px 4px;color:#543799}
  .re-mirror .language-menu{z-index:2;max-width:90vw}

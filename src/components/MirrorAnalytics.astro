@@ -1,0 +1,59 @@
+---
+import { configuredBrand } from '../lib/site';
+
+const messages = {
+  en: {
+    settings: 'Analytics settings', accept: 'Allow', reject: 'Decline',
+    failure: 'Analytics is off. We could not save your choice reliably. Clear this site’s data in your browser to remove any earlier permission.',
+    text: 'May we use Google Analytics cookies to improve this site? Google will receive a browser ID, page categories and selected link clicks. You can change your choice here at any time.',
+  },
+  'zh-cn': {
+    settings: '分析设置', accept: '允许', reject: '拒绝',
+    failure: '分析功能已关闭。我们无法可靠地保存您的选择。请在浏览器中清除此网站的数据，以移除之前的授权。',
+    text: '我们可以使用 Google Analytics 的 Cookie 来改进网站吗？Google 将收到浏览器标识符、页面类别和部分链接的点击记录。您可以随时在这里更改选择。',
+  },
+  'ms-my': {
+    settings: 'Tetapan analitik', accept: 'Benarkan', reject: 'Tolak',
+    failure: 'Analitik dimatikan. Pilihan anda mungkin tidak disimpan. Padamkan data laman ini dalam pelayar untuk membatalkan kebenaran terdahulu.',
+    text: 'Bolehkah kami menggunakan kuki Google Analytics untuk menambah baik laman ini? Google akan menerima ID pelayar, kategori halaman dan maklumat klik pada pautan tertentu. Anda boleh menukar pilihan di sini pada bila-bila masa.',
+  },
+  'vi-vn': {
+    settings: 'Cài đặt phân tích', accept: 'Cho phép', reject: 'Từ chối',
+    failure: 'Tính năng phân tích đã tắt. Có thể lựa chọn của bạn chưa được lưu. Hãy xóa dữ liệu của trang web này trong trình duyệt để thu hồi quyền đã cấp trước đó.',
+    text: 'Chúng tôi có thể dùng cookie của Google Analytics để cải thiện trang web này không? Google sẽ nhận mã trình duyệt, loại trang và thông tin về lượt nhấp vào một số liên kết. Bạn có thể thay đổi lựa chọn tại đây bất cứ lúc nào.',
+  },
+  pt: {
+    settings: 'Definições de análise', accept: 'Permitir', reject: 'Recusar',
+    failure: 'A análise está desativada. A sua escolha pode não ter sido guardada. Limpe os dados deste site no navegador para retirar qualquer autorização anterior.',
+    text: 'Podemos usar cookies do Google Analytics para melhorar este site? A Google receberá um identificador do navegador, categorias de páginas e cliques em alguns links. Pode alterar a sua escolha aqui a qualquer momento.',
+  },
+};
+interface Props { id: string; locale: keyof typeof messages }
+const { id, locale } = Astro.props;
+const copy = messages[locale];
+const brand = configuredBrand(Astro.request.headers.get('host') || '');
+const scope = [brand?.slug, process.env.CMS_CONTENT_MODE, process.env.CRM_MODE].join(':');
+---
+<aside hidden data-review-analytics={id} data-review-scope={scope} data-locale={locale} aria-label={copy.settings}>
+  <button type="button" aria-controls="analytics-choice" aria-expanded="false">{copy.settings}</button>
+  <p role="alert" hidden>{copy.failure}</p>
+  <div id="analytics-choice" hidden>
+    <p>{copy.text}</p>
+    <div class="choices">
+      <button type="button" data-accept>{copy.accept}</button>
+      <button type="button" data-reject>{copy.reject}</button>
+    </div>
+  </div>
+</aside>
+<style>
+  aside { padding: .75rem 1rem; text-align: center; background: #f5f2fc; color: #302448; }
+  p { margin: .75rem auto; max-width: 65ch; line-height: 1.5; }
+  button { border: 1px solid #543799; background: white; color: #452c80; padding: .65rem; border-radius: .4rem; font: inherit; cursor: pointer; min-height: 44px; }
+  button:focus-visible { outline: 3px solid #302448; outline-offset: 2px; }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; max-width: 24rem; margin: auto; }
+</style>
+<script>
+  import { setupAnalytics } from '../lib/review-analytics';
+  const panel = document.querySelector<HTMLElement>('[data-review-analytics]');
+  if (panel) setupAnalytics(panel);
+</script>
