@@ -11,6 +11,8 @@ This is a public, early prototype for replacing the HubSpot marketing site with 
 
 Demo mode uses illustrative content. Full-site CI imports public source pages into a disposable CMS. No production lead data, credentials, or live CRM calls are part of this prototype.
 
+Optional [preview analytics](docs/review-analytics.md) are off by default. The guide covers consent, offline tests, approval requirements and rollback.
+
 ## Review broken source links after an import
 
 Download `full-site-evidence` from the PR's **Full-site disposable integration** run. In `inventory.json`, each `sourceDefects` entry pairs a 404 `path` with `linkingPaths`: the distinct public pages where the crawler saw a direct link to that URL. To print the editor's checklist from the extracted artifact:
