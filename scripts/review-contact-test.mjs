@@ -174,6 +174,17 @@ const mixed = '?extra=LOCAL_QUERY&intent=trial';
 const documents = new Set(Object.values(paths).flatMap(path => [trialPath(path), path, path + intent,
   path + mixed, ...invalidIntents.map(search => path + search)]));
 
+async function fillLocalFields(page) {
+  const email = page.locator('#review-email');
+  assert.equal(await email.inputValue(), '');
+  await email.fill('LOCAL_ONLY@example.invalid');
+  for (const field of ['name', 'company', 'message']) {
+    const input = page.locator('#review-' + field);
+    assert.equal(await input.inputValue(), '');
+    await input.fill('LOCAL_ONLY_' + field);
+  }
+}
+
 async function trialFlow(page, locale, path, posts) {
   const zh = locale === 'zh-cn';
   const other = zh ? 'en' : 'zh-cn';
@@ -216,7 +227,7 @@ async function trialFlow(page, locale, path, posts) {
   }
   await page.keyboard.press('Tab');
   assert.ok(await topic.evaluate(el => el === document.activeElement));
-  await page.click('#review-fill');
+  await fillLocalFields(page);
   await consent.check();
   const cancel = page.getByRole('button', { name: zh ? '取消试用申请' : 'Cancel trial request' });
   assert.ok(await cancel.isVisible(), 'explicit trial cancellation');
@@ -225,7 +236,7 @@ async function trialFlow(page, locale, path, posts) {
   await checkSelection('course');
   assert.equal(page.url(), origin + path);
   assert.equal(await cancel.isVisible(), false);
-  assert.doesNotMatch(await page.inputValue('#review-message'), /trial|试用/);
+  assert.equal(await page.inputValue('#review-message'), 'LOCAL_ONLY_message');
   await topic.selectOption('trial');
   await checkSelection('trial');
   await consent.check();
@@ -250,8 +261,7 @@ async function trialFlow(page, locale, path, posts) {
   await page.locator(`.language-menu a[lang="${locale}"]`).click();
   await page.waitForURL(origin + path + intent);
   await checkSelection('trial');
-  await page.click('#review-fill');
-  assert.match(await page.inputValue('#review-message'), zh ? /试用/ : /trial/);
+  await fillLocalFields(page);
   await page.fill('#review-message', 'LOCAL_ONLY_trial');
   await page.click('#review-send');
   assert.equal(await consent.getAttribute('aria-invalid'), 'true');
@@ -328,14 +338,32 @@ try {
         const status = page.locator('#review-status');
         assert.equal(await page.inputValue('#review-topic'), 'course');
         await page.selectOption('#review-topic', topic);
-        await page.click('#review-fill');
-        assert.equal(await consent.isChecked(), false);
-        assert.match(await email.inputValue(), /@example\.invalid$/);
-        for (const field of ['name', 'company', 'message']) {
-          const input = page.locator('#review-' + field);
-          assert.ok(await input.inputValue());
-          await input.fill('LOCAL_ONLY_' + field);
+        const toggle = page.locator('.menu-toggle');
+        const groups = page.locator('header .nav-group summary');
+        const opened = page.locator('header details[open]');
+        if (await toggle.isVisible()) await toggle.click();
+        assert.equal(await groups.count(), 4);
+        for (const item of await groups.all()) {
+          await item.click();
+          assert.equal(await opened.count(), 1);
+          assert.ok(await item.evaluate(el => el.parentElement.open));
         }
+        await groups.first().press('Enter');
+        assert.equal(await opened.count(), 1);
+        await page.locator('header .language summary').click();
+        assert.equal(await opened.count(), 1);
+        await page.locator('#review-title').click();
+        assert.equal(await opened.count(), 0);
+        if (await toggle.isVisible()) await toggle.click();
+        await groups.first().click();
+        await page.keyboard.press('Escape');
+        assert.equal(await opened.count(), 0);
+        assert.equal(await page.locator('#review-fill').count(), 0);
+        assert.equal(await send.innerText(), zh ? '提交' : 'Submit');
+        assert.doesNotMatch(await page.locator('#review-contact').innerText(), /示例|样例|\b(?:demo|sample|example)\b/i);
+        assert.match(await page.locator('#review-notice').innerText(), zh ? /不会上传/ : /stay on this page/);
+        assert.equal(await consent.isChecked(), false);
+        await fillLocalFields(page);
         await send.click();
         assert.equal(await consent.getAttribute('aria-invalid'), 'true');
         await consent.check();

@@ -1,4 +1,5 @@
 ---
+import MirrorDemos from './MirrorDemos.astro';
 import MirrorHeader from './MirrorHeader.astro';
 import MirrorFooter from './MirrorFooter.astro';
 import MirrorSearchHead from './MirrorSearchHead.astro';
@@ -33,6 +34,7 @@ const description=lead.length>180 ? lead.slice(0,179).join('').trimEnd()+'…' :
         {course.facts.length>0 && <ul>{course.facts.map(line=><li>{line}</li>)}</ul>}
       </div></div>
     </div>
+    <MirrorDemos/>
     {parent!=='practical' && <MirrorCourseLinks parent={parent} zh={zh}/>}
     <div class="wrap content">
       <h2>{course.overview}</h2>
