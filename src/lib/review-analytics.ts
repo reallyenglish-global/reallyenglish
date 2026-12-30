@@ -47,18 +47,33 @@ function clickName(link: HTMLAnchorElement, locale: string) {
 const privacySignal = () => (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl
   || ['1', 'yes'].includes(navigator.doNotTrack ?? '');
 
+const containers = new Map([
+  ['https://www.reallyenglish.cn', 'GTM-KF6WF86M'],
+  ['https://www.reallyenglish.com.cn', 'GTM-WLVS5JN8'],
+]);
+
+const destinations = new Map([
+  ['GTM-KF6WF86M', 'G-L9TG7R2WJY'],
+  ['GTM-WLVS5JN8', 'G-W8E6XL3M3E'],
+]);
+
 export function setupAnalytics(panel: HTMLElement) {
-  const { reviewAnalytics: id, locale } = panel.dataset;
+  const { reviewAnalytics, locale } = panel.dataset;
+  const cn = reviewAnalytics === 'cn-gtm';
+  const id = cn ? containers.get(location.origin) : reviewAnalytics;
   const path = location.pathname;
-  const group = groups.get(path);
-  const cleanPage = () => location.href === origin + path && safeReferrer() && !document.querySelector('form, [data-lead-form]');
+  const group = cn && path === '/en' ? 'home' : groups.get(path);
+  const cleanPage = () => (cn
+    ? location.href === location.origin + path && !document.referrer && group !== 'trial' && group !== 'contact'
+    : location.href === origin + path && safeReferrer()) && !document.querySelector(cn ? 'form, [data-lead-form], input, textarea, [contenteditable]' : 'form, [data-lead-form]');
   if (panel.dataset.reviewScope !== 'reallyenglish:demo:demo' || !group || !cleanPage()
-    || !id || !/^G-[A-Z0-9]{10}$/.test(id)
+    || !id || (!cn && !/^G-[A-Z0-9]{10}$/.test(id))
     || !locale || !locales.includes(locale) || panel.dataset.ready) return;
   panel.dataset.ready = 'true';
   const key = `review-analytics-v1:${id}`;
   const confirmation = `__Host-review-consent-${id}=`;
-  const gaCookies = ['_ga', `_ga_${id.slice(2)}`];
+  const measurement = destinations.get(id) ?? id;
+  const gaCookies = ['_ga', `_ga_${measurement.slice(2)}`];
   const settings = panel.querySelector('button')!;
   const warning = panel.querySelector<HTMLElement>('[role="alert"]')!;
   const choices = panel.querySelector<HTMLElement>('#analytics-choice')!;
@@ -105,7 +120,7 @@ export function setupAnalytics(panel: HTMLElement) {
     google.dataLayer!.push(arguments);
   }
   function stop() {
-    google[`ga-disable-${id}`] = true;
+    google[`ga-disable-${measurement}`] = true;
     try {
       for (const name of gaCookies) document.cookie = `${name}=; Max-Age=0; Path=/; Secure; SameSite=Lax`;
     } catch { /* Blocked cookie access must not prevent teardown. */ }
@@ -120,11 +135,22 @@ export function setupAnalytics(panel: HTMLElement) {
   }
   function start() {
     if (script || google.dataLayer || !cleanPage() || privacySignal() || choice() !== 'granted') return;
-    google[`ga-disable-${id}`] = false;
+    google[`ga-disable-${measurement}`] = false;
     google.dataLayer = [];
     const denied = { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' };
     gtag('consent', 'default', denied);
     gtag('consent', 'update', { ...denied, analytics_storage: 'granted' });
+    if (cn) {
+      // GTM owns its destination. Do not create a second page view.
+      gtag('set', {
+        page_location: location.origin + '/' + group, page_title: group, page_referrer: '',
+        cookie_domain: 'none', cookie_flags: 'SameSite=Lax;Secure',
+        allow_google_signals: false, allow_ad_personalization_signals: false,
+      });
+      gtag('js', new Date());
+      load(`https://www.googletagmanager.com/gtm.js?id=${id}`);
+      return;
+    }
     gtag('js', new Date());
     const params = { page_location: origin + '/review/' + group, page_title: group, page_referrer: '', language: locale };
     gtag('config', id, {
@@ -141,10 +167,13 @@ export function setupAnalytics(panel: HTMLElement) {
         if (script && cleanPage() && link.href === href && clickName(link, locale!) === event) gtag('event', event, params);
       });
     }
+    load(`https://www.googletagmanager.com/gtag/js?id=${id}`);
+  }
+  function load(url: string) {
     script = document.createElement('script');
     script.async = true;
     script.referrerPolicy = 'no-referrer';
-    script.src = `https://www.googletagmanager.com/gtag/js?id=${id}`;
+    script.src = url;
     document.head.append(script);
   }
   function sync() {

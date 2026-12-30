@@ -1,5 +1,23 @@
 # Optional analytics for the marketing preview
 
+## Chinese aliases (separate, disabled rollout)
+
+Only the isolated alias renderer may set `RE_CN_GTM=1`. Leave it unset until
+both published containers have automatic user-provided data collection and
+Enhanced Measurement off. Verify the actual scripts with requests intercepted
+before allowing analytics through the aliases’ CSP. Never relax preview CSP.
+Unset the flag and restart the alias renderer to roll back; verify no panel
+or Google requests in a fresh session and one with earlier permission.
+
+The proxy supplies a fixed upstream host. Only the browser selects GTM:
+`https://www.reallyenglish.cn` → `GTM-KF6WF86M` and
+`https://www.reallyenglish.com.cn` → `GTM-WLVS5JN8`. This mode replaces,
+not supplements, the preview loader. Skip URLs with queries, fragments,
+referrers or form inputs. The container owns the page view; recheck destinations,
+cookies, consent withdrawal and URL redaction after container changes.
+
+## Direct preview stream
+
 **Off by default.** This is for the ReallyEnglish demo preview only. It does not enable analytics on www, partner sites, localhost, policy pages, the CMS shell or lead forms. Do not enable it without privacy, security and deployment approval.
 
 ## What visitors control
