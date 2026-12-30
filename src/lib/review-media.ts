@@ -3,7 +3,8 @@ import {isAbsolute, join} from 'node:path';
 import {isWebReview} from './review';
 import {files} from './review-files.mjs';
 
-type Quote = {quote:string; name:string; role:string};
+type Copy = {quote:string; role:string};
+type Quote = Copy & {name:string; 'zh-cn'?:Copy};
 // A trusted, immutable directory per server revision. Restart to rotate or disable.
 function openPack(dir:string) {
   if (!isAbsolute(dir)) return;
@@ -15,7 +16,13 @@ function openPack(dir:string) {
     const quotes:Quote[]=JSON.parse(readFileSync(join(dir,'quotes.json'),'utf8'));
     if (!Array.isArray(quotes) || !quotes.length || !quotes.every(q=>
       q && [q.quote,q.name,q.role].every(s=>typeof s==='string' && s.trim()))) return;
-    return {dir,quotes};
+    // Older packs are English-only. Use translated text and role as a pair.
+    const chineseQuotes=quotes.map(entry=>{
+      const copy=entry['zh-cn'];
+      return copy && [copy.quote,copy.role].every(s=>typeof s==='string' && s.trim())
+        ? {name:entry.name,quote:copy.quote,role:copy.role} : entry;
+    });
+    return {dir,quotes,chineseQuotes};
   } catch {return;}
 }
 export const courseFiles = ['starter-banner.png','starter-app.png'];
