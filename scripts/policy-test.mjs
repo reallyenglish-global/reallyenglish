@@ -22,6 +22,14 @@ async function check(data,expected,env={}) {
         const [status,$]=await visit(path);assert.equal(status,expected,path);
         if(status===503)assert.equal($('body').text(),'Content unavailable');
         if(status!==200)continue;
+        assert.equal($('html[itemscope]').attr('itemtype'),'https://schema.org/WebPage');
+        assert.equal($('head meta[itemprop=name]').attr('content'),$('title').text());
+        assert.equal($('head meta[itemprop=inLanguage]').attr('content'),path.startsWith('/zh-cn/')?'zh-cn':'en');
+        assert.equal($('head link[itemprop=url]').attr('href'),'https://www.reallyenglish.com'+path);
+        assert.equal($('link[rel=canonical]').attr('href'),$('head link[itemprop=url]').attr('href'));
+        assert.equal($('meta[property="og:title"]').attr('content'),$('title').text());
+        assert.equal($('meta[property="og:url"]').attr('content'),$('link[rel=canonical]').attr('href'));
+        assert.equal($('main [itemprop],meta[name=description]').length,0);
         assert.equal($('main p').text(),'A <script> link 2040');assert.equal($('main a').attr('href'),'/uk/eula?x=1&y=2');
         assert.equal($('main a').attr('target'),'_blank');assert.equal($('main a').attr('rel'),'noopener noreferrer');
         assert.equal($('ol').attr('start'),'7');assert.equal($('td').attr('rowspan'),'2');assert.equal($('script,form,iframe').length,0);

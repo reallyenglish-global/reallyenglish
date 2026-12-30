@@ -9,12 +9,19 @@ Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
 Astro.response.headers.set('Referrer-Policy','no-referrer');
 ---
 <!doctype html>
-<html lang={lang}>
+<html lang={lang} itemscope itemtype="https://schema.org/WebPage">
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="robots" content="noindex,nofollow"/>
   <title>{title}</title>
+  <!-- Preserve the original document identity without scripts or legal summaries. -->
+  <meta itemprop="name" content={title}/>
+  <meta itemprop="inLanguage" content={lang}/>
+  <link itemprop="url" href={origin+path}/>
+  <meta property="og:title" content={title}/>
+  <meta property="og:url" content={origin+path}/>
+  <meta property="og:type" content="website"/>
   <link rel="canonical" href={origin+path}/>
   {alternates.map(a=><link rel="alternate" hreflang={a.lang} href={origin+a.href}/>)}
 </head>
