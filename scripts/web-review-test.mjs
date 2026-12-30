@@ -21,6 +21,59 @@ const legacy=Object.fromEntries(legacyRoutes.map(([key])=>[key,Object.fromEntrie
   title:`Legacy ${key} ${lang}`,facts:['First fact'],overview:'Overview',details:['Item'],note:'',
   features:'Features',highlights:[hostile],about:'Background',paragraphs:['Example '+hostile],
 }]))]));
+function checkDemos($,path,active) {
+  const expected = {
+    '/academic-english-course': 'academic-listening academic-reading',
+    '/academic-english/readinglistening': 'academic-listening academic-reading',
+    '/academic-english/speaking': 'academic-speaking',
+    '/academic-english/writing': 'academic-writing',
+    '/blog/hospitality-english-yes-were-excited-too-sneak-peek-inside': 'hospitality',
+    '/business-speaking': 'business-speaking',
+    '/en-gb/esp/english-for-cabincrew': 'cabin-crew',
+    '/en-gb/esp/english-for-hospitality': 'hospitality',
+    '/en-gb/practical-english-ne': 'practical-reading practical-listening practical-grammar',
+    '/ielts-speaking': 'ielts-speaking',
+    '/ielts-writing': 'ielts-writing-one ielts-writing-two',
+    '/ielts/listening_reading': 'ielts-reading ielts-listening',
+    '/kickoff-for-the-toeic': 'kickoff-reading kickoff-listening',
+    '/need-to-read': 'need-to-read',
+    '/practical-english-7-new': 'practical-reading practical-listening practical-grammar',
+    '/practical-english-starter': 'starter-speaking starter-listening',
+    '/pronunciation-practice': 'pronunciation',
+    '/wordmine-2': 'wordmine',
+    '/writing-for-business': 'writing-business',
+    '/zh-cn/academic-english-course': 'academic-listening academic-reading',
+    '/zh-cn/academic-english/readinglistening': 'academic-listening academic-reading',
+    '/zh-cn/academic-english/speaking': 'academic-speaking',
+    '/zh-cn/academic-english/writing': 'academic-writing',
+    '/zh-cn/business-speaking': 'business-speaking',
+    '/zh-cn/en-gb/esp/english-for-cabincrew': 'cabin-crew',
+    '/zh-cn/esp/english-for-hospitality': 'hospitality',
+    '/zh-cn/ielts-a2-b2': 'ielts-reading ielts-listening',
+    '/zh-cn/ielts-speaking': 'ielts-speaking',
+    '/zh-cn/ielts-writing': 'ielts-writing-one ielts-writing-two',
+    '/zh-cn/kickoff-for-the-toeic': 'kickoff-reading kickoff-listening',
+    '/zh-cn/need-to-read': 'need-to-read',
+    '/zh-cn/practical-english-7-new': 'practical-reading practical-listening practical-grammar',
+    '/zh-cn/practical-english-ne': 'practical-reading practical-listening practical-grammar',
+    '/zh-cn/practical-english-starter': 'starter-speaking starter-listening',
+    '/zh-cn/pronunciation-practice': 'pronunciation',
+    '/zh-cn/wordmine-2': 'wordmine',
+  };
+  const links=$('main a[href^="https://demo.learning.re/"]');
+  const locale=path.startsWith('/zh-cn/')?'zh-CN':'en';
+  const standalone = {'wordmine':'/wm/', 'need-to-read':'/need2read/lesson.html', 'writing-business':'/wfb/'};
+  const targets=active && expected[path]?expected[path].split(' ').map(name=>
+    'https://demo.learning.re'+(standalone[name]??`/demo/sample.php?course=${name}&locale=${locale}`)):[];
+  assert.deepEqual(links.map((_,a)=>$(a).attr('href')).get(),targets,path);
+  for(const a of links) {
+    assert.equal($(a).attr('rel'),'noopener noreferrer');
+    assert.equal($(a).attr('target'),'_blank');
+    assert.equal($(a).attr('referrerpolicy'),'no-referrer');
+  }
+  assert.doesNotMatch($.html(),/lesson_\d+|lesson_id|relsConfig|errorNotifierKey/);
+}
+
 function checkResource($,path) {
   const url=origin+(path==='/blog/page/1'?'/blog':path);
   const listing=indexes.includes(path);
@@ -105,6 +158,7 @@ let ptDir='',validPt=false;
 async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,validSolutions=true,validAbout=true,validResources=true,validLegacy=true,validSupplement=true,enableDemo=false) {
   const server=spawn(process.execPath,['dist/server/entry.mjs'],{env:{...process.env,RE_MIRROR_PREVIEW:'',PUBLIC_CONTENT_MANIFEST:'scripts/redirect-fixture.json',
     RE_REVIEW_IELTS_DEMO:enableDemo?'named':'',
+    RE_REVIEW_COURSE_DEMOS:enableDemo?'named':'',
     RE_REVIEW_CASE_SUPPLEMENT:catalogue,RE_REVIEW_PORTUGUESE:ptDir,
     RE_REVIEW_LEGACY_COURSES:pack,RE_REVIEW_RESOURCES:pack,RE_REVIEW_ABOUT:pack,RE_REVIEW_SOLUTIONS:pack,RE_REVIEW_CATALOGUE:catalogue,RE_REVIEW_MEDIA:pack,RE_REVIEW_COURSE:pack,PORT:'0',HOST:'127.0.0.1',CMS_CONTENT_MODE:mode,CRM_MODE:crm,CMS_API_URL:'',
     BRAND_HOST_MAP:JSON.stringify({[host]:brand,'www.reallyenglish.com':'reallyenglish'})},stdio:['ignore','pipe','inherit']});
@@ -317,6 +371,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
         const res=await get(path+'?utm_source=test');
         const $=load(res.html);
         assert.equal($('main[data-course]').length,Number(enabled),path);
+        checkDemos($,path,enabled && enableDemo);
         if(enabled) {
           assert.equal(res.status,200);
           assert.equal($('h1').text(),prefix?'示例':'Sample');
@@ -358,14 +413,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           const {status,html}=await get(path+'?mirror-preview=1');
           const $=load(html);
           assert.equal($('main[data-legacy-course]').length,Number(showLegacy),path);
-          const launch=$('a[href^="https://demo.learning.re/"]');
-          assert.equal(launch.length,Number(showLegacy && enableDemo && key==='ieltsListening'),path);
-          if(launch.length) {
-            assert.equal(launch.attr('href'),`https://demo.learning.re/demo/ielts.php?locale=${lang==='en'?'en':'zh-CN'}`);
-            assert.equal(launch.attr('rel'),'noopener noreferrer');
-            assert.equal(launch.attr('target'),'_blank');
-            assert.doesNotMatch(html,/lesson_\d+|lesson_id|relsConfig|errorNotifierKey/);
-          }
+          checkDemos($,path,showLegacy && enableDemo);
           assert.ok(!(await get(path,'www.reallyenglish.com')).html.includes('data-legacy-course'));
           if(!showLegacy) {
             assert.ok(!html.includes('Legacy '+key));
@@ -440,6 +488,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           const {status,html}=await get(path);
           const $=load(html);
           assert.equal($('main[data-catalogue]').length,Number(hasCatalogue),path);
+          checkDemos($,path,hasCatalogue && enableDemo);
           if(!hasCatalogue) continue;
           assert.equal(status,200);
           assert.equal($('html').attr('lang'),path===en?locale:'zh-cn');
@@ -684,6 +733,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
         const {status,html}=await get(path);
         const $=load(html);
         assert.equal($('main[data-resource]').length,Number(hasResources),path);
+        checkDemos($,path,hasResources && enableDemo);
         if(!hasResources) continue;
         checkResource($,path);
         assert.equal(status,200);
