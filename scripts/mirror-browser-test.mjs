@@ -40,11 +40,16 @@ try{
        const header=box('.site-header'),hero=box('.hero'),title=box('.hero h1'),cta=box('.hero .trial-button');
        const nav=innerWidth<=760?'.menu-toggle':'.nav-group summary';
        return {header:header.height, bottom:hero.bottom, titleWidth:title.width, titleTop:title.top,
+         fullWidth:['.hero','.testimonials','.track-record','.content-panel'].every(selector=>{
+           const section=box(selector);
+           return section.left===0 && section.right===document.documentElement.clientWidth;
+         }),
          contained:title.top>=header.bottom && cta.bottom<=hero.bottom && cta.top>title.bottom,
          target:box(nav).height, language:box('.language summary').height,
          columns:getComputedStyle(document.querySelector('.feature-row')).gridTemplateColumns.split(' ').length};
      });
      const phone=width===390, chinese=lang==='zh-cn';
+     assert.ok(layout.fullWidth,`full-width homepage sections: ${lang} at ${width}px`);
      assert.equal(layout.header,phone?70:76,'navigation bar height');
      assert.ok(layout.target>=40 && layout.language>=40,'navigation hit areas');
      assert.equal(layout.bottom,chinese?900:phone?650:720,'hero boundary including header');
