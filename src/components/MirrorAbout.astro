@@ -1,5 +1,6 @@
 ---
 import MirrorHeader from './MirrorHeader.astro';
+import MirrorPageHead from './MirrorPageHead.astro';
 import MirrorFooter from './MirrorFooter.astro';
 import type {AboutPage} from '../lib/about';
 import '../styles/reallyenglish-mirror.css';
@@ -7,7 +8,6 @@ interface Props {page:AboutPage}
 const {key,en,zh,lang,title,intro,groups}=Astro.props.page;
 const cn=lang==='zh';
 const locale=cn?'zh-cn':'en';
-const origin='https://www.reallyenglish.com';
 const image=(name:string)=>`/review-media/about-${name}.webp`;
 const departments=key==='team'?[...new Set(groups.map(row=>row[0]))]:[];
 const featured=key==='voices'?groups.slice(0,3):[];
@@ -16,15 +16,16 @@ const stories=key==='voices'?groups.slice(3):[];
 const columnBreak=cn?5:11;
 const middle=stories.length>columnBreak?columnBreak:Math.ceil(stories.length/2);
 const contact=key==='delivery'?groups[8]:null;
+// Use the visible overview, feature headings, attributed quote or team introduction.
+const summary=key==='values' ? `${groups[0][0]} — ${groups[0][1]}` :
+  key==='delivery' ? `${title} — ${groups.slice(0,8).map(row=>row[0]).join(' · ')}` :
+  key==='voices' ? `${title} — ${featured[0].join(' · ')}` : `${title} — ${intro[0]}`;
 ---
 <!doctype html>
 <html lang={locale}>
 <head>
   <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>{title} | Reallyenglish</title><meta name="robots" content="noindex,nofollow"/>
-  <link rel="canonical" href={origin+(cn?zh:en)}/>
-  <link rel="alternate" hreflang="en" href={origin+en}/>
-  <link rel="alternate" hreflang="zh-cn" href={origin+zh}/>
+  <MirrorPageHead locale={locale} en={en} zh={zh} title={title} summary={summary}/>
 </head>
 <body class="re-mirror">
   <a class="skip-link" href="#main">{cn?'跳至正文':'Skip to content'}</a>

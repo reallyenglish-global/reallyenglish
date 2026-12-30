@@ -1,5 +1,6 @@
 ---
 import MirrorHeader from './MirrorHeader.astro';
+import MirrorPageHead from './MirrorPageHead.astro';
 import MirrorFooter from './MirrorFooter.astro';
 import type {Solution} from '../lib/solutions';
 import {reviewCatalogue} from '../lib/catalogue';
@@ -11,7 +12,6 @@ const {key,en,zh,lang,copy,courses}=Astro.props.solution;
 const cn=lang==='zh';
 const locale=cn?'zh-cn':'en';
 const blend=key==='blend';
-const origin='https://www.reallyenglish.com';
 const image=(name:string)=>`/review-media/solution-${name}.webp`;
 function destination(id:string){
   if(id==='starter' && reviewCourses(Astro.request)) return (cn?'/zh-cn':'')+'/practical-english-starter';
@@ -23,10 +23,7 @@ function destination(id:string){
 <html lang={locale}>
 <head>
   <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>{copy.title} | Reallyenglish</title><meta name="robots" content="noindex,nofollow"/>
-  <link rel="canonical" href={origin+(cn?zh:en)}/>
-  <link rel="alternate" hreflang="en" href={origin+en}/>
-  <link rel="alternate" hreflang="zh-cn" href={origin+zh}/>
+  <MirrorPageHead locale={locale} en={en} zh={zh} title={copy.title} summary={`${copy.title} — ${copy.intro}`}/>
 </head>
 <body class="re-mirror">
   <a class="skip-link" href="#main">{cn?'跳至正文':'Skip to content'}</a>
