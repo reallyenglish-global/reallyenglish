@@ -102,8 +102,9 @@ const ptFixture={hero:[hostile,'Description'],what:['What','Lead','A','B','C'],
   benefits:Array.from({length:4},(_,i)=>['Benefit '+i,'Detail']),how:['How','D','E'],app:['App','F'],
   values:['Values','G','H'],partners:'Partners',mission:'Mission',phone:'123 | 456',email:'demo@example.invalid',address:'Address',copyright:'Copyright'};
 let ptDir='',validPt=false;
-async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,validSolutions=true,validAbout=true,validResources=true,validLegacy=true,validSupplement=true) {
+async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,validSolutions=true,validAbout=true,validResources=true,validLegacy=true,validSupplement=true,enableDemo=false) {
   const server=spawn(process.execPath,['dist/server/entry.mjs'],{env:{...process.env,RE_MIRROR_PREVIEW:'',PUBLIC_CONTENT_MANIFEST:'scripts/redirect-fixture.json',
+    RE_REVIEW_IELTS_DEMO:enableDemo?'named':'',
     RE_REVIEW_CASE_SUPPLEMENT:catalogue,RE_REVIEW_PORTUGUESE:ptDir,
     RE_REVIEW_LEGACY_COURSES:pack,RE_REVIEW_RESOURCES:pack,RE_REVIEW_ABOUT:pack,RE_REVIEW_SOLUTIONS:pack,RE_REVIEW_CATALOGUE:catalogue,RE_REVIEW_MEDIA:pack,RE_REVIEW_COURSE:pack,PORT:'0',HOST:'127.0.0.1',CMS_CONTENT_MODE:mode,CRM_MODE:crm,CMS_API_URL:'',
     BRAND_HOST_MAP:JSON.stringify({[host]:brand,'www.reallyenglish.com':'reallyenglish'})},stdio:['ignore','pipe','inherit']});
@@ -357,6 +358,14 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           const {status,html}=await get(path+'?mirror-preview=1');
           const $=load(html);
           assert.equal($('main[data-legacy-course]').length,Number(showLegacy),path);
+          const launch=$('a[href^="https://demo.learning.re/"]');
+          assert.equal(launch.length,Number(showLegacy && enableDemo && key==='ieltsListening'),path);
+          if(launch.length) {
+            assert.equal(launch.attr('href'),`https://demo.learning.re/demo/ielts.php?locale=${lang==='en'?'en':'zh-CN'}`);
+            assert.equal(launch.attr('rel'),'noopener noreferrer');
+            assert.equal(launch.attr('target'),'_blank');
+            assert.doesNotMatch(html,/lesson_\d+|lesson_id|relsConfig|errorNotifierKey/);
+          }
           assert.ok(!(await get(path,'www.reallyenglish.com')).html.includes('data-legacy-course'));
           if(!showLegacy) {
             assert.ok(!html.includes('Legacy '+key));
@@ -786,7 +795,7 @@ try {
   const ptFile=join(dir,'portuguese.json');
   await writeFile(ptFile,JSON.stringify(ptFixture));
   validPt=true;
-  await check('demo','demo','reallyenglish',true,dir,dir);
+  await check('demo','demo','reallyenglish',true,dir,dir,true,true,true,true,true,true,true);
   await check('demo','demo','reallyenglish',true,'',dir);
   await check('published','demo','reallyenglish',false,dir,dir);
   await check('demo','twenty','reallyenglish',false,dir,dir);
