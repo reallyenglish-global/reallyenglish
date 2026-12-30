@@ -18,7 +18,7 @@ const origin='https://www.reallyenglish.com';
 assert.equal(legacyRoutes.length,9);
 assert.equal(new Set(legacyRoutes.flatMap(([, ,en,zh])=>[en,zh])).size,18);
 const legacy=Object.fromEntries(legacyRoutes.map(([key])=>[key,Object.fromEntries(['en','zh-cn'].map(lang=>[lang,{
-  title:`Legacy ${key} ${lang}`,facts:['First fact'],overview:'Overview',details:['Item'],note:'',
+  title:`Legacy ${key} ${lang}`,facts:[lang==='en'?'Level: CEFR B2 | Exam 6':'水平级别：CEFR A1'],overview:'Overview',details:['Item'],note:'',
   features:'Features',highlights:[hostile],about:'Background',paragraphs:['Example '+hostile],
 }]))]));
 const brochures = new Set([
@@ -533,7 +533,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           }
           assert.equal(status,200);
           const sample=legacy[key][lang];
-          checkSearch($,path,sample.paragraphs[0]);
+          assert.equal(checkSearch($,path,sample.paragraphs[0]).educationalLevel,lang==='en'?'CEFR B2':'CEFR A1');
           assert.equal($('html').attr('lang'),lang);
           assert.equal($('main h1').text(),sample.title);
           assert.equal($('main a[href="'+parentPath+'"]').length,Number(hasCatalogue));
@@ -561,6 +561,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
         assert.equal(status,200);
         assert.equal($('html').attr('lang'),lang);
         assert.equal($('nav a[aria-current=page]').attr('href'),path);
+        assert.deepEqual($('meta[property="og:url"]').toArray().map(el=>$(el).attr('content')),[origin+path]);
         assert.equal($('meta[name=robots]').attr('content'),'noindex,nofollow');
         assert.equal($('link[rel=canonical]').attr('href'),origin+path);
         assert.equal($('link[hreflang]').length,2);
@@ -625,7 +626,9 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           if(!hasCatalogue) continue;
           assert.equal(status,200);
           assert.equal($('html').attr('lang'),path===en?locale:'zh-cn');
-          assert.equal($('main li').text(),'<b>demo</b>');
+          const levels={business:['Level: CEFR A1 – B2 | Exam 4','Level: CEFR A1-B2'],
+            academic:['Level: CEFR A1','Level: CEFR B1'],writing:['Level: CEFR B1 and higher']};
+          assert.deepEqual($('main li').toArray().map(el=>$(el).text()),['<b>demo</b>',...(levels[key]??[])]);
           const hero=$('main .course-hero');
           const preview=$('main img[src$="-app-en.webp"]');
           assert.equal(preview.length,1);
@@ -651,7 +654,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           const excerpt=key==='cabin'?$('main li').text():$('main p').first().text();
           const summary=`${$('main h1').text()} — ${excerpt}`;
           const schema=checkSearch($,path,key==='business'?summary.slice(0,179).trimEnd()+'…':summary);
-          assert.equal(schema.educationalLevel,undefined);
+          assert.equal(schema.educationalLevel,key==='business'?'CEFR A1 – B2':undefined);
           assert.equal($(`link[hreflang="${locale}"]`).attr('href'),origin+en);
           assert.equal($('link[hreflang="zh-cn"]').attr('href'),origin+zh);
           assert.equal($('form,iframe,main b').length,0);
@@ -966,6 +969,9 @@ try {
       ['cabin','hospitality','practical','toefl','tracker'].includes(key) ? [list,section] : [section,list];
     if(key==='business') blocks.push(['p','Example paragraph. '+'Additional sentence '.repeat(15)]);
     else if(key!=='cabin') blocks.push(['p','Example paragraph']);
+    if(key==='business') blocks.push(['li','Level: CEFR A1 – B2 | Exam 4'],['li','Level: CEFR A1-B2']);
+    if(key==='academic') blocks.push(['li','Level: CEFR A1'],['li','Level: CEFR B1']);
+    if(key==='writing') blocks.push(['li','Level: CEFR B1 and higher']);
     blocks.push(['h3','Details'],['h3','More']);
     const page={title:key+' '+hostile,draft:'unpublished-sentinel',blocks,banner:`course-${key}-banner-en.webp`,image:`course-${key}-app-en.webp`};
     book[key]={en:page,zh:{...page,title:'示例 '+page.title}};

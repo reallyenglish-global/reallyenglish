@@ -1,4 +1,5 @@
 ---
+import {courseLevel} from '../lib/course-level';
 import MirrorMaterial from './MirrorMaterial.astro';
 import MirrorDemos from './MirrorDemos.astro';
 import MirrorCourseLinks from './MirrorCourseLinks.astro';
@@ -18,7 +19,9 @@ const canonical=origin+Astro.url.pathname;
 const facts:string[]=entry?[]:course.facts;
 const level=facts.find(line=>/^\s*(?:level|cefr level|course level|级别|水平级别|课程级别|等级|适合水平)\s*[:：]\s*\S/i.test(line));
 const lessons=facts.find(line=>/^\s*(?:lessons|number of lessons|课时|课数|课文数量|课程数量)\s*[:：]\s*\S/i.test(line));
-const educationalLevel=level?.replace(/^[^:：]+[:：]/,'').trim();
+const educationalLevel=entry
+  ? courseLevel(entry.parts.flatMap(part=>part.kind==='list'?part.lines:[]))
+  : level?.replace(/^[^:：]+[:：]/,'').trim();
 const excerpt=entry?.parts.find(p=>p.kind==='paragraph') ?? entry?.parts.find(p=>p.kind==='list');
 const summary=entry
   ? [entry.title,excerpt?.lines[0]].filter(Boolean).join(' — ')

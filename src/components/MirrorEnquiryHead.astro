@@ -34,8 +34,8 @@ const schema={
   <link rel="canonical" href={canonical}/>
   <link rel="alternate" hreflang="en" href={origin+enquiryPath('en',page)}/>
   <link rel="alternate" hreflang="zh-cn" href={origin+enquiryPath('zh-cn',page)}/>
-  <meta property="og:url" content={canonical}/>
 </>}
+{canonical && <meta property="og:url" content={canonical}/>}
 <meta name="description" content={description}/>
 <meta name="robots" content="noindex,nofollow"/>
 <meta property="og:title" content={title}/>
