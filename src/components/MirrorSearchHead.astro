@@ -2,13 +2,14 @@
 type Props = {
   locale: string;
   course?: {canonical:string; educationalLevel?:string};
+  pageCanonical?: string;
   title: string;
   name: string;
   description: string;
 };
 const {locale,title,name,description,course}=Astro.props;
 const root='https://www.reallyenglish.com/';
-const url=course?.canonical ?? (locale==='zh-cn'?root+'zh-cn':root);
+const url=course?.canonical ?? Astro.props.pageCanonical ?? (locale==='zh-cn'?root+'zh-cn':root);
 const organization={'@type':'Organization','@id':root+'#organization',name:'ReallyEnglish',url:root};
 const page={'@type':'WebPage','@id':url+'#webpage',url,inLanguage:locale};
 const common={'@context':'https://schema.org',url,name,description};

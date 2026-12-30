@@ -525,17 +525,33 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           console.log('PASS: desktop and mobile resource layouts, blog pagination and Solutions geometry in both languages');
         } finally {await browser.close();}
       }
+      const descriptions=new Set();
+      function checkPage($,path,en,zh,description) {
+        assert.equal($('html').attr('lang'),path===en?'en':'zh-cn');
+        assert.equal($('title').text(),$('main h1').text()+' | Reallyenglish');
+        assert.equal($('link[rel=canonical]').length,1);
+        assert.equal($('link[rel=canonical]').attr('href'),origin+path);
+        assert.deepEqual($('link[rel=alternate]').toArray().map(el=>[$(el).attr('hreflang'),$(el).attr('href')]),
+          [['en',origin+en],['zh-cn',origin+zh]]);
+        const schema=checkSearch($,path,description);
+        assert.equal(schema['@id'],origin+path+'#webpage');
+        assert.ok(!descriptions.has(description),path);
+        descriptions.add(description);
+      }
       for(const [,label,en,zh,keys] of solutions){
         assert.equal(menu(`nav a[href="${en}"]`).length,Number(showSolutions),label);
         for(const path of [en,zh]){
-          const {status,html}=await get(path);
+          const {status,html}=await get(path+'?utm_source=test');
           const $=load(html);
           assert.equal($('main[data-solution]').length,Number(showSolutions),path);
           if(!showSolutions) continue;
           assert.equal(status,200);
           assert.equal($('h1').text(),'<b>Solution</b>');
           assert.equal($('form,iframe,main b,nav .sector-destinations a[href="#review-only"]').length,0);
-          assert.equal($('link[rel=canonical]').attr('href'),'https://www.reallyenglish.com'+path);
+          const intro=$('main p').first().text();
+          assert.ok(intro.includes(hostile));
+          const summary=$('h1').text()+' — '+intro.split(' Next sentence')[0];
+          checkPage($,path,en,zh,intro.includes('🌍')?Array.from(summary).slice(0,179).join('')+'…':summary);
           assert.equal($('.language a[lang="zh-cn"]').attr('href'),zh);
           assert.equal($('.language a[lang="en"]').attr('href'),en);
           assert.equal($('main .cards a').length,keys.filter(k=>k==='starter'||hasCatalogue).length);
@@ -552,20 +568,28 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
       for(const [key,label,en,zh] of aboutRoutes){
         assert.equal(menu(`nav a[href="${en}"]`).length,Number(showAbout),label);
         for(const path of [en,zh]){
-          const {status,html}=await get(path);
+          const {status,html}=await get(path+'?utm_source=test');
           const $=load(html);
           assert.equal($('main[data-about]').length,Number(showAbout),path);
           if(!showAbout) continue;
           assert.equal(status,200);
           assert.equal($('h1').text(),'<b>Example</b>');
           assert.equal($('form,iframe,main b').length,0);
-          assert.equal($('link[rel=canonical]').attr('href'),'https://www.reallyenglish.com'+path);
+          const details={
+            team:$('.banner p').text(),
+            values:$('.overview p').text(),
+            delivery:$('.feature h2').toArray().map(el=>$(el).text()).join(' · '),
+            voices:$('.banner blockquote').first().text()+' · '+$('.banner figcaption').first().text(),
+          };
+          const heading=key==='values'?$('.overview h2').text():$('h1').text();
+          assert.ok(details[key].includes(hostile));
+          checkPage($,path,en,zh,heading+' — '+details[key]);
           assert.equal($('.language a[lang="zh-cn"]').attr('href'),zh);
           assert.equal($('.language a[lang="en"]').attr('href'),en);
           assert.equal($('main .contact').attr('href'),(path===en?'':'/zh-cn')+'/contact-reallyenglish');
           if(key==='team') assert.equal($('main article').length,path===en?13:14);
           if(key==='voices') {
-            assert.equal($('main figcaption').first().text(),'Attribution');
+            assert.equal($('main figcaption').first().text(),`Attribution voices ${path===en?'en':'zh'} ${hostile}`);
             assert.deepEqual($('.banner blockquote').map((_,el)=>$(el).text()).get(),['<b>Example</b>','Second','Third']);
             assert.equal($('.banner a').length,3);
             $('.banner a').each((i,el)=>assert.equal($(el).attr('href'),'#'+$('.banner figure').eq(i).attr('id')));
@@ -682,18 +706,25 @@ try {
   for(const [key] of aboutRoutes){
     about[key]={};
     for(const lang of ['en','zh']){
-      const groups={values:[Array.from({length:9},(_,i)=>`Text ${i}`)],delivery:Array(9).fill(['Topic','Summary','Paragraph']),
+      const detail=`${key} ${lang} ${hostile}`;
+      const groups={values:[Array.from({length:9},(_,i)=>i===1?detail:`Text ${i}`)],
+        delivery:Array.from({length:9},(_,i)=>[i===0?detail:'Topic','Summary','Paragraph']),
         team:Array(teamSizes[lang]).fill(['Group','Name','Role','Bio']),
-        voices:[['<b>Example</b>','Attribution'],['Second','Two'],['Third','Three'],['Fourth','Four','Role']]};
-      about[key][lang]={title:'<b>Example</b>',intro:key==='team'?['Summary']:[],groups:groups[key]};
+        voices:[['<b>Example</b>','Attribution '+detail],['Second','Two'],['Third','Three'],['Fourth','Four','Role']]};
+      about[key][lang]={title:'<b>Example</b>',intro:key==='team'?[detail]:[],groups:groups[key],draft:'unpublished-sentinel'};
     }
   }
   for(const name of aboutFiles) await writeFile(join(dir,name),'fixture');
   await writeFile(join(dir,'about.json'),JSON.stringify(about));
   const pages={};
   for(const [key,,,,keys] of solutions){
-    const item={title:'<b>Solution</b>',intro:'Intro',introBody:'Intro text',cta:'CTA',sections:Array(keys.length?3:4).fill(sampleSection),heading:'Courses',cards:keys.map(()=>sampleSection),quote:Array(5).fill('<b>Quote</b>')};
-    pages[key]={en:item,zh:item};
+    const item={title:'<b>Solution</b>',draft:'unpublished-sentinel',introBody:'Intro text',cta:'CTA',sections:Array(keys.length?3:4).fill(sampleSection),heading:'Courses',cards:keys.map(()=>sampleSection),quote:Array(5).fill('<b>Quote</b>')};
+    const intro=`${key} ${hostile}.`;
+    pages[key]={
+      // With the title, the first sentence ends at character 178. No trailing ellipsis.
+      en:{...item,intro:key==='blend'?`EN ${key} ${hostile}`.padEnd(159,'a')+'. Next sentence.':`EN ${intro}`},
+      zh:{...item,intro:`示例 ${intro}`+(key==='blend'?'🌍'.repeat(120):'')},
+    };
   }
   for(const name of solutionFiles) await writeFile(join(dir,name),'fixture');
   await writeFile(join(dir,'solutions.json'),JSON.stringify(pages));
@@ -729,10 +760,10 @@ try {
   await rm(join(dir,'solution-figure-1-zh.webp'));
   await check('demo','demo','reallyenglish',true,dir,dir,true,false);
   await writeFile(join(dir,'solution-figure-1-zh.webp'),'fixture');
-  about.voices.zh.groups[0].pop();
+  const attribution=about.voices.zh.groups[0].pop();
   await writeFile(join(dir,'about.json'),JSON.stringify(about));
   await check('demo','demo','reallyenglish',true,dir,dir,true,true,false);
-  about.voices.zh.groups[0].push('Attribution');
+  about.voices.zh.groups[0].push(attribution);
   await writeFile(join(dir,'about.json'),JSON.stringify(about));
   resources.post0.rows.push(['image','../unlisted']);
   await writeFile(join(dir,'resources.json'),JSON.stringify(resources));
