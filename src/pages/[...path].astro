@@ -17,9 +17,14 @@ import MirrorResources from '../components/MirrorResources.astro';
 const resource=resourcePage(Astro.request,path);
 const about=reviewAbout(Astro.request)?.pages.get(path);
 const solution=reviewSolutions(Astro.request)?.pages.get(path);
-const entry=reviewCatalogue(Astro.request)?.pages.get(path);
+import {directoryPaths} from '../lib/course-routes.mjs';
+import MirrorDirectory from '../components/MirrorDirectory.astro';
+const catalogue=reviewCatalogue(Astro.request);
+const starter=reviewCourses(Astro.request);
+const directory=starter && catalogue && Object.values(directoryPaths).includes(path);
+const entry=catalogue?.pages.get(path);
 const lang=path==='/practical-english-starter'?'en':path==='/zh-cn/practical-english-starter'?'zh-cn':null;
-const course=lang && reviewCourses(Astro.request)?.courses[lang];
+const course=lang && starter?.courses[lang];
 import ReallyenglishMirror from '../components/ReallyenglishMirror.astro';
 import MirrorTrial from '../components/MirrorTrial.astro';
 import MirrorPilotHome from '../components/MirrorPilotHome.astro';
@@ -32,8 +37,8 @@ const homeZh=showMirror(host,Astro.url) && (path==='/zh-cn'||path==='/zh-cn/');
 const trialZh=showMirror(host,Astro.url) && path==='/zh-cn/individual-org-direct';
 const contactPreview = showMirror(host, Astro.url)
   && ['/contact-reallyenglish','/zh-cn/contact-reallyenglish'].includes(path);
-const page = pilot || homeZh || trialZh || resource || about || solution || entry || course || contactPreview ? null : await loadCmsPage(host, path);
+const page = pilot || homeZh || trialZh || resource || about || solution || directory || entry || course || contactPreview ? null : await loadCmsPage(host, path);
 if (page instanceof Response) return page;
-if (!page && !pilot && !homeZh && !trialZh && !resource && !about && !solution && !entry && !course && !contactPreview) return new Response('Not found', {status:404});
+if (!page && !pilot && !homeZh && !trialZh && !resource && !about && !solution && !directory && !entry && !course && !contactPreview) return new Response('Not found', {status:404});
 ---
-{pilot && PilotPage ? <PilotPage locale={pilot.locale}/> : homeZh ? <ReallyenglishMirror chinese/> : trialZh ? <MirrorTrial chinese/> : resource ? <MirrorResources resource={resource}/> : about ? <MirrorAbout page={about}/> : solution ? <MirrorSolution solution={solution}/> : entry ? <MirrorCourse course={entry} lang={entry.chinese?'zh-cn':entry.locale} catalogue/> : course ? <MirrorCourse course={course} lang={lang}/> : page ? <CmsPage page={page} /> : <MirrorContact chinese={path.startsWith('/zh-cn/')} />}
+{pilot && PilotPage ? <PilotPage locale={pilot.locale}/> : homeZh ? <ReallyenglishMirror chinese/> : trialZh ? <MirrorTrial chinese/> : resource ? <MirrorResources resource={resource}/> : about ? <MirrorAbout page={about}/> : solution ? <MirrorSolution solution={solution}/> : directory ? <MirrorDirectory catalogue={catalogue} starter={starter}/> : entry ? <MirrorCourse course={entry} lang={entry.chinese?'zh-cn':entry.locale} catalogue/> : course ? <MirrorCourse course={course} lang={lang}/> : page ? <CmsPage page={page} /> : <MirrorContact chinese={path.startsWith('/zh-cn/')} />}

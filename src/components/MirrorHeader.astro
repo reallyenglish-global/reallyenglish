@@ -15,10 +15,13 @@ const chinese=/^\/zh-cn(?:\/|$)/.test(Astro.url.pathname);
 const starter=reviewCourses(Astro.request);
 import {reviewCatalogue} from '../lib/catalogue';
 const catalogue=reviewCatalogue(Astro.request);
+import {directoryPaths} from '../lib/course-routes.mjs';
+const directoryPath=starter && catalogue && directoryPaths[chinese?'zh-cn':'en'];
+const onDirectory=directoryPath===Astro.url.pathname;
 const entry=catalogue?.pages.get(Astro.url.pathname) ?? solutions?.pages.get(Astro.url.pathname) ?? about?.pages.get(Astro.url.pathname);
 const trial=Astro.url.pathname.endsWith('/individual-org-direct');
-const target=singleLanguage ? '/' : caseIndex ? caseEn : entry?.en || (trial?'/individual-org-direct':courseLocale?'/practical-english-starter':contactLocale?'/contact-reallyenglish':'/');
-const zhTarget=caseIndex ? caseZh : entry?.zh || (target==='/'?'/zh-cn':'/zh-cn'+target);
+const target=singleLanguage ? '/' : caseIndex ? caseEn : onDirectory ? directoryPaths.en : entry?.en || (trial?'/individual-org-direct':courseLocale?'/practical-english-starter':contactLocale?'/contact-reallyenglish':'/');
+const zhTarget=caseIndex ? caseZh : onDirectory ? directoryPaths['zh-cn'] : entry?.zh || (target==='/'?'/zh-cn':'/zh-cn'+target);
 const starterPath=(chinese?'/zh-cn':'')+'/practical-english-starter';
 import {enquiryPath,enquiryText,pilotLocales,pilotRoute} from '../lib/enquiry-locales';
 const pilot=pilotRoute(Astro.request.headers.get('host')||'',Astro.url.pathname);
@@ -50,7 +53,9 @@ const groups = [
    <a href={enquiryPath(pilot.locale,'trial')}>{language.trial}</a>
    <a class="contact-link" href={enquiryPath(pilot.locale,'contact')}>{language.contact}</a>
  </> : <>
- {groups.map(group=><details class="nav-group"><summary>{chinese && group.label==='COURSES'?'课程':chinese && solutions && group.label==='SOLUTIONS'?'解决方案':chinese && about && group.label==='ABOUT US'?'关于我们':chinese && resources && group.label==='RESOURCES'?'资源':group.label}</summary><div class="dropdown"><ul>{group.links.map(link=>{
+ {groups.map(group=><details class="nav-group"><summary>{chinese && group.label==='COURSES'?'课程':chinese && solutions && group.label==='SOLUTIONS'?'解决方案':chinese && about && group.label==='ABOUT US'?'关于我们':chinese && resources && group.label==='RESOURCES'?'资源':group.label}</summary><div class="dropdown"><ul>
+  {group.label==='COURSES' && directoryPath && <li><a href={directoryPath} aria-current={onDirectory?'page':undefined}><strong>{chinese?'全部课程':'All courses'}</strong></a></li>}
+  {group.links.map(link=>{
   const item=catalogue?.menu.get(link) ?? solutions?.menu.get(link) ?? about?.menu.get(link) ?? resources?.menu.get(link);
   return <li>{item ? <a href={chinese?item.zh:item.en}>{chinese?item.name:link}</a> : solutions && link==='Sector solutions' ? <strong>{chinese?'行业解决方案':link}</strong> : starter && link==='Practical English Starter' ? <a href={starterPath}>{starter.courses[chinese?'zh-cn':'en'].title}</a> : <span>{link}</span>}{link==='Sector solutions'&&<ul class="sector-destinations">{['Corporates','Private Language Schools','Universities'].map(sector=>{
     const page=solutions?.menu.get(sector);

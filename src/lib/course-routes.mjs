@@ -1,3 +1,5 @@
+export const directoryPaths = {en:'/all-courses-available','zh-cn':'/zh-cn/all-courses-available'};
+
 // [key, menu label, English path, Chinese path, English locale]
 export const courseRoutes = [
   ["cabin", "English for Cabin Crew", "/en-gb/esp/english-for-cabincrew", "/zh-cn/en-gb/esp/english-for-cabincrew", "en"],

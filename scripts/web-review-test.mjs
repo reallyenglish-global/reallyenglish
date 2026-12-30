@@ -272,6 +272,53 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
       assert.equal((await get('/practical-english-starter','www.reallyenglish.com')).html.includes('data-course'),false);
       const hasCatalogue=expected && valid && Boolean(catalogue);
       const menu=load((await get('/')).html);
+      const directory=enabled && hasCatalogue;
+      const indexesByLang={en:'/all-courses-available','zh-cn':'/zh-cn/all-courses-available'};
+      for(const [lang,path] of Object.entries(indexesByLang)) {
+        const zh=lang==='zh-cn';
+        const {status,html}=await get(path+'?utm_source=test');
+        const $=load(html);
+        assert.equal($('main[data-directory]').length,Number(directory),path);
+        const home=load((await get(zh?'/zh-cn':'/')).html);
+        assert.equal(home(`nav details a[href="${path}"]`).length,Number(directory));
+        assert.equal(load((await get(path,'www.reallyenglish.com')).html)('main[data-directory]').length,0);
+        if(!directory) continue;
+        assert.equal(status,200);
+        assert.equal($('html').attr('lang'),lang);
+        assert.equal($('nav a[aria-current=page]').attr('href'),path);
+        assert.equal($('meta[name=robots]').attr('content'),'noindex,nofollow');
+        assert.equal($('link[rel=canonical]').attr('href'),origin+path);
+        assert.equal($('link[hreflang]').length,2);
+        for(const [locale,target] of Object.entries(indexesByLang)) {
+          assert.equal($(`link[rel=alternate][hreflang=${locale}]`).attr('href'),origin+target);
+          assert.equal($(`.language a[lang=${locale}]`).attr('href'),target);
+        }
+        assert.equal($('form,input,iframe,#injected,main b').length,0);
+        assert.doesNotMatch(html,/unpublished-sentinel/);
+        const schema=JSON.parse($('script[type="application/ld+json"]').text());
+        assert.equal(schema['@type'],'CollectionPage');
+        assert.equal(schema.name,$('main h1').text());
+        assert.equal(schema.inLanguage,lang);
+        assert.equal(schema.url,origin+path);
+        assert.deepEqual($('main section').toArray().map(n=>$(n).find('article').length),[2,5,6]);
+        const expectedLinks=new Map(courseRoutes.map(([key,,en,cn])=>[zh?cn:en,(zh?'示例 ':'')+key+' '+hostile]));
+        expectedLinks.set((zh?'/zh-cn':'')+'/practical-english-starter',zh?'示例':'Sample');
+        const visible=$('main article').toArray().map((item,i)=>{
+          const link=$(item).find('a');
+          assert.equal(link.length,1);
+          const href=link.attr('href');
+          const name=$(item).find('h3').text();
+          assert.equal(name,expectedLinks.get(href));
+          expectedLinks.delete(href);
+          const description=$(item).find('p').text();
+          if(href.endsWith('/business-speaking')) assert.equal(description,'Example paragraph.');
+          else assert.ok([hostile,'Intro','Example paragraph','<b>demo</b>'].includes(description));
+          return {'@type':'ListItem',position:i+1,name,description,url:origin+href};
+        });
+        assert.equal(expectedLinks.size,0);
+        assert.deepEqual(schema.mainEntity,{'@type':'ItemList',numberOfItems:13,itemListElement:visible});
+      }
+
       for(const [key,label,en,zh,locale] of courseRoutes) {
         assert.equal(menu(`nav a[href="${en}"]`).length, Number(hasCatalogue),label);
         for(const path of [en,zh]) {
@@ -305,7 +352,8 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           }
           assert.equal($('main h1').text(),(path===zh?'示例 ':'')+key+' '+hostile);
           const excerpt=key==='cabin'?$('main li').text():$('main p').first().text();
-          const schema=checkSearch($,path,`${$('main h1').text()} — ${excerpt}`);
+          const summary=`${$('main h1').text()} — ${excerpt}`;
+          const schema=checkSearch($,path,key==='business'?summary.slice(0,179).trimEnd()+'…':summary);
           assert.equal(schema.educationalLevel,undefined);
           assert.equal($(`link[hreflang="${locale}"]`).attr('href'),origin+en);
           assert.equal($('link[hreflang="zh-cn"]').attr('href'),origin+zh);
@@ -559,7 +607,8 @@ try {
     const section=['h2','Section'];
     const blocks=key==='ielts' ? [['p','Intro'],list,section] :
       ['cabin','hospitality','practical','toefl','tracker'].includes(key) ? [list,section] : [section,list];
-    if(key!=='cabin') blocks.push(['p','Example paragraph']);
+    if(key==='business') blocks.push(['p','Example paragraph. '+'Additional sentence '.repeat(15)]);
+    else if(key!=='cabin') blocks.push(['p','Example paragraph']);
     blocks.push(['h3','Details'],['h3','More']);
     const page={title:key+' '+hostile,draft:'unpublished-sentinel',blocks,banner:`course-${key}-banner-en.webp`,image:`course-${key}-app-en.webp`};
     book[key]={en:page,zh:{...page,title:'示例 '+page.title}};
