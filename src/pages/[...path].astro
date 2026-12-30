@@ -22,6 +22,9 @@ import MirrorDirectory from '../components/MirrorDirectory.astro';
 const catalogue=reviewCatalogue(Astro.request);
 const starter=reviewCourses(Astro.request);
 const directory=starter && catalogue && Object.values(directoryPaths).includes(path);
+import {reviewLegacyCourses} from '../lib/legacy-courses';
+import MirrorLegacyCourse from '../components/MirrorLegacyCourse.astro';
+const legacy=reviewLegacyCourses(Astro.request)?.get(path);
 const entry=catalogue?.pages.get(path);
 const lang=path==='/practical-english-starter'?'en':path==='/zh-cn/practical-english-starter'?'zh-cn':null;
 const course=lang && starter?.courses[lang];
@@ -37,8 +40,8 @@ const homeZh=showMirror(host,Astro.url) && (path==='/zh-cn'||path==='/zh-cn/');
 const trialZh=showMirror(host,Astro.url) && path==='/zh-cn/individual-org-direct';
 const contactPreview = showMirror(host, Astro.url)
   && ['/contact-reallyenglish','/zh-cn/contact-reallyenglish'].includes(path);
-const page = pilot || homeZh || trialZh || resource || about || solution || directory || entry || course || contactPreview ? null : await loadCmsPage(host, path);
+const page = pilot || homeZh || trialZh || resource || about || solution || directory || legacy || entry || course || contactPreview ? null : await loadCmsPage(host, path);
 if (page instanceof Response) return page;
-if (!page && !pilot && !homeZh && !trialZh && !resource && !about && !solution && !directory && !entry && !course && !contactPreview) return new Response('Not found', {status:404});
+if (!page && !pilot && !homeZh && !trialZh && !resource && !about && !solution && !directory && !legacy && !entry && !course && !contactPreview) return new Response('Not found', {status:404});
 ---
-{pilot && PilotPage ? <PilotPage locale={pilot.locale}/> : homeZh ? <ReallyenglishMirror chinese/> : trialZh ? <MirrorTrial chinese/> : resource ? <MirrorResources resource={resource}/> : about ? <MirrorAbout page={about}/> : solution ? <MirrorSolution solution={solution}/> : directory ? <MirrorDirectory catalogue={catalogue} starter={starter}/> : entry ? <MirrorCourse course={entry} lang={entry.chinese?'zh-cn':entry.locale} catalogue/> : course ? <MirrorCourse course={course} lang={lang}/> : page ? <CmsPage page={page} /> : <MirrorContact chinese={path.startsWith('/zh-cn/')} />}
+{pilot && PilotPage ? <PilotPage locale={pilot.locale}/> : homeZh ? <ReallyenglishMirror chinese/> : trialZh ? <MirrorTrial chinese/> : resource ? <MirrorResources resource={resource}/> : about ? <MirrorAbout page={about}/> : solution ? <MirrorSolution solution={solution}/> : directory ? <MirrorDirectory catalogue={catalogue} starter={starter}/> : legacy ? <MirrorLegacyCourse course={legacy}/> : entry ? <MirrorCourse course={entry} lang={entry.chinese?'zh-cn':entry.locale} catalogue/> : course ? <MirrorCourse course={course} lang={lang}/> : page ? <CmsPage page={page} /> : <MirrorContact chinese={path.startsWith('/zh-cn/')} />}

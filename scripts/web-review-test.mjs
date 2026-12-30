@@ -11,9 +11,16 @@ import {courseRoutes} from '../src/lib/course-routes.mjs';
 import {solutions,solutionFiles} from '../src/lib/solution-routes.mjs';
 import {aboutRoutes,aboutFiles,teamSizes} from '../src/lib/about-routes.mjs';
 import {articles,indexes,resourceFiles,caseEn,caseZh} from '../src/lib/resource-routes.mjs';
+import {legacyRoutes} from '../src/lib/legacy-course-routes.mjs';
 const host='web.reallyenglish.com';
 const hostile='" & </script><span id="injected">bad</span><script>bad()</script>';
 const origin='https://www.reallyenglish.com';
+assert.equal(legacyRoutes.length,9);
+assert.equal(new Set(legacyRoutes.flatMap(([, ,en,zh])=>[en,zh])).size,18);
+const legacy=Object.fromEntries(legacyRoutes.map(([key])=>[key,Object.fromEntries(['en','zh-cn'].map(lang=>[lang,{
+  title:`Legacy ${key} ${lang}`,facts:['First fact'],overview:'Overview',details:['Item'],note:'',
+  features:'Features',highlights:[hostile],about:'Background',paragraphs:['Example '+hostile],
+}]))]));
 function checkSearch($,path,description) {
   const one=selector=>{
     const nodes=$(`head ${selector}`);
@@ -59,9 +66,9 @@ function checkSearch($,path,description) {
   }
   return schema;
 }
-async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,validSolutions=true,validAbout=true,validResources=true) {
+async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,validSolutions=true,validAbout=true,validResources=true,validLegacy=true) {
   const server=spawn(process.execPath,['dist/server/entry.mjs'],{env:{...process.env,RE_MIRROR_PREVIEW:'',PUBLIC_CONTENT_MANIFEST:'scripts/redirect-fixture.json',
-    RE_REVIEW_RESOURCES:pack,RE_REVIEW_ABOUT:pack,RE_REVIEW_SOLUTIONS:pack,RE_REVIEW_CATALOGUE:catalogue,RE_REVIEW_MEDIA:pack,RE_REVIEW_COURSE:pack,PORT:'0',HOST:'127.0.0.1',CMS_CONTENT_MODE:mode,CRM_MODE:crm,CMS_API_URL:'',
+    RE_REVIEW_LEGACY_COURSES:pack,RE_REVIEW_RESOURCES:pack,RE_REVIEW_ABOUT:pack,RE_REVIEW_SOLUTIONS:pack,RE_REVIEW_CATALOGUE:catalogue,RE_REVIEW_MEDIA:pack,RE_REVIEW_COURSE:pack,PORT:'0',HOST:'127.0.0.1',CMS_CONTENT_MODE:mode,CRM_MODE:crm,CMS_API_URL:'',
     BRAND_HOST_MAP:JSON.stringify({[host]:brand,'www.reallyenglish.com':'reallyenglish'})},stdio:['ignore','pipe','inherit']});
   const exit=once(server,'exit');
   const timeout=setTimeout(()=>server.kill('SIGKILL'),20000);
@@ -272,6 +279,43 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
       assert.equal((await get('/practical-english-starter','www.reallyenglish.com')).html.includes('data-course'),false);
       const hasCatalogue=expected && valid && Boolean(catalogue);
       const menu=load((await get('/')).html);
+      const showLegacy=expected && Boolean(pack) && validLegacy;
+      assert.equal((await get('/review-media/legacy-courses.json')).status,404);
+      if(mode==='demo') for(const path of ['/legacy-courses.json','/legacy-courses/legacy-courses.json']) {
+        assert.equal((await get(path)).status,404);
+      }
+      const parentPages=new Map();
+      for(const [key,parent,en,zh] of legacyRoutes) {
+        const primary=courseRoutes.find(([id])=>id===parent);
+        for(const [lang,path] of [['en',en],['zh-cn',zh]]) {
+          const parentPath=primary[lang==='en'?2:3];
+          if(!parentPages.has(parentPath)) parentPages.set(parentPath,load((await get(parentPath)).html));
+          const parentPage=parentPages.get(parentPath);
+          assert.equal(parentPage(`main a[href="${path}"]`).length,Number(showLegacy && hasCatalogue),path);
+          const {status,html}=await get(path+'?mirror-preview=1');
+          const $=load(html);
+          assert.equal($('main[data-legacy-course]').length,Number(showLegacy),path);
+          assert.ok(!(await get(path,'www.reallyenglish.com')).html.includes('data-legacy-course'));
+          if(!showLegacy) {
+            assert.ok(!html.includes('Legacy '+key));
+            continue;
+          }
+          assert.equal(status,200);
+          const sample=legacy[key][lang];
+          checkSearch($,path,sample.paragraphs[0]);
+          assert.equal($('html').attr('lang'),lang);
+          assert.equal($('main h1').text(),sample.title);
+          assert.equal($('main a[href="'+parentPath+'"]').length,Number(hasCatalogue));
+          assert.ok($('main li').text().includes(hostile));
+          assert.equal($('main img,form,iframe,#injected').length,0);
+          assert.doesNotMatch($('footer').text(),/@|\+\d/);
+          assert.equal($('link[hreflang]').length,2);
+          for(const [locale,target] of [['en',en],['zh-cn',zh]]) {
+            assert.equal($(`link[rel=alternate][hreflang=${locale}]`).attr('href'),origin+target);
+            assert.equal($(`.language a[lang=${locale}]`).attr('href'),target);
+          }
+        }
+      }
       const directory=enabled && hasCatalogue;
       const indexesByLang={en:'/all-courses-available','zh-cn':'/zh-cn/all-courses-available'};
       for(const [lang,path] of Object.entries(indexesByLang)) {
@@ -615,6 +659,8 @@ try {
     for(const name of [page.banner,page.image]) await writeFile(join(dir,name),'fixture');
   }
   await writeFile(join(dir,'catalogue.json'),JSON.stringify(book));
+  const legacyFile=join(dir,'legacy-courses.json');
+  await writeFile(legacyFile,JSON.stringify(legacy));
   await check('demo','demo','reallyenglish',true,dir,dir);
   await check('demo','demo','reallyenglish',true,'',dir);
   await check('published','demo','reallyenglish',false,dir,dir);
@@ -633,6 +679,11 @@ try {
   await check('demo','demo','reallyenglish',true,dir,dir,true,true,true,false);
   resources.post0.rows.pop();
   await writeFile(join(dir,'resources.json'),JSON.stringify(resources));
+  const bad=structuredClone(legacy);
+  bad.pronunciation['zh-cn'].paragraphs=['https://example.invalid/'];
+  await writeFile(legacyFile,JSON.stringify(bad));
+  await check('demo','demo','reallyenglish',true,dir,dir,true,true,true,true,false);
+  await writeFile(legacyFile,JSON.stringify(legacy));
   book.cabin.zh.image='../outside';
   await writeFile(join(dir,'catalogue.json'),JSON.stringify(book));
   await check('demo','demo','reallyenglish',true,dir,dir,false);
