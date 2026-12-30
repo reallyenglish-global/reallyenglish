@@ -1,0 +1,24 @@
+/* Overlapping brand colours in place of the production enquiry photograph. */
+main.enquiry {
+  min-height: calc(100svh - var(--enquiry-header, 72px));
+  color: white;
+  background:
+    radial-gradient(ellipse var(--arc-width, 55%) 66% at 36% 140%, #18be84aa 99.7%, transparent 100%),
+    radial-gradient(ellipse 53% 112% at -11% 40%, #822fbdba 99.8%, transparent 100%),
+    radial-gradient(ellipse 83% 118% at 96% 100%, #0e504f66 99.8%, transparent 100%),
+    linear-gradient(125deg, #9460ca, #116a46 48%, #70a554 90%);
+}
+
+main.enquiry a:focus-visible {
+  outline-color: white;
+}
+
+header[data-standard] ~ main.enquiry { --enquiry-header: 76px; }
+
+@media (max-width: 760px) {
+  header[data-standard] ~ main.enquiry { --enquiry-header: 70px; }
+  main.enquiry {
+    --arc-width: 125%;
+    --enquiry-header: 76px;
+  }
+}

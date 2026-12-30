@@ -99,6 +99,20 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           assert.equal($('.language a[lang="en"]').attr('href'),zh?path.slice(6)||'/':path);
           assert.equal($('.footer-sites a[lang]').attr('href'),zh?'/':'/zh-cn');
           if(path==='/' || path==='/zh-cn') checkSearch($,path,$('.hero-copy p').text());
+          else {
+            assert.equal($('.skip-link[href="#main"]').length,1);
+            const main=$('main#main');
+            assert.equal(main.find('textarea,select,button,[role=button],[contenteditable]').length,0);
+            if(path.endsWith('/contact-reallyenglish')) {
+              assert.equal(main.find('section h1').text(),title);
+              assert.equal(main.find('a[lang]').attr('href'),zh?'/contact-reallyenglish':'/zh-cn/contact-reallyenglish');
+              assert.equal(main.find('a[href^="mailto:"]').attr('href'),'mailto:partners@reallyenglish.com');
+              assert.equal(main.find('a[href^="tel:"]').attr('href'),'tel:+442071830470');
+            } else {
+              assert.equal(main.find('a').length,1);
+              assert.equal(main.find('a.trial-button').attr('href'),(zh?'/zh-cn':'')+'/contact-reallyenglish');
+            }
+          }
           if (path==='/') {
             assert.ok(html.includes('ReallyEnglish'));
             assert.equal($('video').length,Number(Boolean(pack)));
