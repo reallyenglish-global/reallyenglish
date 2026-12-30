@@ -13,6 +13,7 @@ const copy={
     headline:'Lebih yakin berkomunikasi dalam bahasa Inggeris',
     description:'Kursus digital ReallyEnglish membolehkan anda belajar sendiri atau bersama guru, di mana-mana peranti.',
     courses:'Pilih kursus mengikut matlamat anda',
+    browse:'Lihat semua kursus',
     range:'Tingkatkan kemahiran bahasa Inggeris untuk perbualan harian, urusan perniagaan atau pengajian akademik. Kami juga menawarkan kursus persediaan IELTS dan TOEIC.',
     fallback:'Lihat laman utama dalam bahasa Inggeris untuk maklumat lanjut',
     teaching:'Untuk institusi pendidikan dan syarikat',
@@ -23,6 +24,7 @@ const copy={
     headline:'Tự tin giao tiếp bằng tiếng Anh',
     description:'Với các khóa học trực tuyến của ReallyEnglish, bạn có thể tự học hoặc học cùng giáo viên trên nhiều thiết bị.',
     courses:'Chọn khóa học theo mục tiêu của bạn',
+    browse:'Xem tất cả khóa học',
     range:'Rèn luyện tiếng Anh để giao tiếp hằng ngày, làm việc hoặc học tập. Bạn cũng có thể chọn khóa luyện thi IELTS hoặc TOEIC.',
     fallback:'Xem thêm thông tin trên trang chủ bằng tiếng Anh',
     teaching:'Dành cho trường học và doanh nghiệp',
@@ -52,6 +54,7 @@ const copy={
       <div class="section-inner">
         <h2 id="courses">{copy.courses}</h2>
         <p>{copy.range}</p>
+        <p><a href={enquiryPath(locale,'courses')}><strong>{copy.browse}</strong></a></p>
         <a href="/" hreflang="en">{copy.fallback}</a>
       </div>
     </section>

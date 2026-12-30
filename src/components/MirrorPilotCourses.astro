@@ -1,0 +1,111 @@
+---
+import '../styles/reallyenglish-mirror.css';
+import {enquiryPath, enquiryText, type PilotLocale} from '../lib/enquiry-locales';
+import {courseRoutes} from '../lib/course-routes.mjs';
+import {reviewCatalogue} from '../lib/catalogue';
+import {reviewCourses} from '../lib/review-media';
+import MirrorEnquiryHead from './MirrorEnquiryHead.astro';
+import MirrorHeader from './MirrorHeader.astro';
+import MirrorFooter from './MirrorFooter.astro';
+
+interface Props {locale: PilotLocale}
+const {locale}=Astro.props;
+const labels=enquiryText[locale];
+const copy={
+  'ms-my': {
+    headline:'Kursus bahasa Inggeris',
+    description:'Bandingkan kursus ReallyEnglish mengikut matlamat anda: komunikasi harian, kerjaya, pengajian atau persediaan peperiksaan.',
+    details:'Lihat butiran dalam bahasa Inggeris',
+    help:'Perlukan bantuan untuk memilih kursus?',
+  },
+  'vi-vn': {
+    headline:'Các khóa học tiếng Anh',
+    description:'So sánh các khóa học của ReallyEnglish theo mục tiêu của bạn: giao tiếp hằng ngày, làm việc, học tập hoặc luyện thi.',
+    details:'Xem chi tiết bằng tiếng Anh',
+    help:'Bạn cần tư vấn chọn khóa học?',
+  },
+}[locale];
+
+// Original guidance based on the public English pages at the paths in courseRoutes.
+// Review packs determine link availability only, never the copy or destination.
+const catalogue=reviewCatalogue(Astro.request);
+const starter=reviewCourses(Astro.request);
+const text=(ms:string,vi:string)=>locale==='ms-my'?ms:vi;
+function course(key:string,ms:string,vi:string) {
+  const description=text(ms,vi);
+  if(key==='starter') return {name:'Practical English Starter',description,url:starter?'/practical-english-starter':undefined};
+  const [,name,path]=courseRoutes.find(([id])=>id===key)!;
+  return {name,description,url:catalogue?.pages.has(path)?path:undefined};
+}
+const groups=[
+  {heading:text('Kemahiran harian','Kỹ năng hằng ngày'),items:[
+    course('starter','Mulakan dengan latihan mendengar dan bertutur dalam situasi harian.','Bắt đầu với các bài luyện nghe và nói trong tình huống hằng ngày.'),
+    course('practical','Mantapkan bahasa Inggeris melalui topik seperti perjalanan, pekerjaan dan masa lapang.','Củng cố tiếng Anh qua các chủ đề như du lịch, công việc và giải trí.'),
+    course('reading','Baca artikel untuk mengenal pasti idea utama dan mencari maklumat khusus.','Đọc bài báo để nắm ý chính và tìm thông tin cụ thể.'),
+    course('wordmine','Pelajari kosa kata umum dan istilah khusus mengikut konteks.','Học từ vựng thông dụng và thuật ngữ chuyên ngành trong ngữ cảnh cụ thể.'),
+  ]},
+  {heading:text('Komunikasi di tempat kerja','Giao tiếp trong công việc'),items:[
+    course('business','Berlatih berbual dengan pelanggan dan rakan sekerja melalui aktiviti main peranan.','Luyện trò chuyện với khách hàng và đồng nghiệp qua các bài tập đóng vai.'),
+    course('writing','Belajar merancang, menulis draf dan menyemak tulisan untuk urusan kerja.','Tập lập dàn ý, viết nháp và chỉnh sửa văn bản dùng trong công việc.'),
+    course('cabin','Berlatih menunjukkan tempat duduk kepada penumpang dan memaklumkan kelewatan penerbangan.','Tập hướng dẫn hành khách về chỗ ngồi và thông báo khi chuyến bay bị chậm.'),
+    course('hospitality','Pelajari cara menyambut tetamu hotel dan membantu mereka mendaftar masuk dan keluar.','Luyện cách đón khách và hướng dẫn khách làm thủ tục nhận và trả phòng khách sạn.'),
+  ]},
+  {heading:text('Pengajian dan peperiksaan','Học tập và luyện thi'),items:[
+    course('academic','Berlatih membuat pembentangan, menerangkan data dan menyokong hujah dengan bukti.','Luyện thuyết trình, mô tả dữ liệu và dùng dẫn chứng để bảo vệ lập luận.'),
+    course('ielts','Pelajari strategi untuk bahagian mendengar, membaca, menulis dan bertutur dalam IELTS Academic.','Học chiến lược làm bài cho cả bốn kỹ năng nghe, đọc, viết và nói trong kỳ thi IELTS Academic.'),
+    course('toefl','Biasakan diri dengan format TOEFL ITP® melalui ujian latihan.','Làm quen với cấu trúc đề thi TOEFL ITP® qua các bài thi thử.'),
+    course('kickoff','Bina kemahiran mendengar dan membaca melalui pelajaran khusus untuk TOEIC.','Rèn kỹ năng nghe và đọc qua các bài học dành cho kỳ thi TOEIC.'),
+    course('tracker','Gunakan ujian latihan TOEIC untuk mengenal pasti kemahiran yang perlu ditingkatkan.','Làm đề thi thử TOEIC để xác định kỹ năng cần luyện thêm.'),
+  ]},
+];
+---
+<!doctype html>
+<html lang={locale}>
+<head>
+  <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <MirrorEnquiryHead locale={locale} page="courses" headline={copy.headline} description={copy.description} items={groups.flatMap(group=>group.items)}/>
+</head>
+<body class="re-mirror">
+  <a class="skip-link" href="#main">{labels.skip}</a>
+  <MirrorHeader/>
+  <main id="main">
+    <div class="intro"><div class="section-inner">
+      <h1>{copy.headline}</h1>
+      <p>{copy.description}</p>
+      <a class="trial-button" href={enquiryPath(locale,'trial')}>{labels.trial}</a>
+    </div></div>
+    {groups.map(group=><section class="section-inner">
+      <h2>{group.heading}</h2>
+      <div class="courses">
+        {group.items.map(({name,description,url})=><article>
+          <h3 lang="en">{name}</h3>
+          <p>{description}</p>
+          {url && <a href={url} hreflang="en">{copy.details}<span class="sr-only" lang="en">: {name}</span></a>}
+        </article>)}
+      </div>
+    </section>)}
+    <section class="section-inner help">
+      <h2>{copy.help}</h2>
+      <a href={enquiryPath(locale,'contact')}>{labels.contact}</a>
+    </section>
+  </main>
+  <MirrorFooter/>
+</body>
+</html>
+<style>
+  body.re-mirror {--re-purple:#6543ae}
+  .intro {background:#f4f1fc;padding:2.5rem 0}
+  h1,h2,h3 {margin:0;text-wrap:balance;line-height:1.25;font-weight:700}
+  h1 {font-size:clamp(2rem,4vw,3rem);color:#543799}
+  h2 {font-size:clamp(1.375rem,2.5vw,1.75rem);color:#543799}
+  h3 {font-size:1.125rem}
+  .intro p {max-width:64ch;margin:1rem 0 1.5rem;font-size:1.125rem}
+  main .trial-button {font-size:.875rem;letter-spacing:.04em}
+  section {padding-top:2.5rem}
+  .courses {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,28rem),1fr));gap:1rem;margin-top:1rem}
+  article {display:flex;flex-direction:column;align-items:flex-start;border:1px solid #ded8ec;border-radius:12px;padding:1.25rem}
+  article p {margin:.5rem 0 1rem}
+  section a {margin-top:auto;color:#543799;font-weight:bold;text-underline-offset:.2em}
+  .help {padding-bottom:3rem}
+  .help a {display:inline-block;margin-top:.75rem}
+</style>
