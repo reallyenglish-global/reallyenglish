@@ -121,7 +121,8 @@ const readingTime=(post:typeof list[number])=>{
     background:#104732; text-align:center; color:white; padding:24px 20px;
     text-shadow:0 1px 5px #14361e99;
   }
-  .banner img,.cover img {position:absolute; inset:0; height:100%; object-fit:cover; z-index:-1}
+  /* Keep white text legible even over the brightest part of a responsive crop. */
+  .banner img,.cover img {position:absolute; inset:0; height:100%; object-fit:cover; z-index:-1; filter:brightness(.45)}
   .banner {min-height:944px; padding-bottom:144px}
   .banner h1 {font-size:56px}
   .banner p {font-size:26px; line-height:1.4; margin:0}

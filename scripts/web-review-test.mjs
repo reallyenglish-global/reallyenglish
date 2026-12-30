@@ -350,6 +350,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
                   overflow:document.documentElement.scrollWidth>innerWidth,
                   image:rect('main img')?.width,
                   edge:rect('main img')?.bottom,
+                  filters:[...document.querySelectorAll('main .banner img, main .cover img')].map(img=>getComputedStyle(img).filter),
                   text:rect('main article p:not(.meta)')?.width,
                   side:rect('main aside')?.width,
                   first:rect('main article')?.width,
@@ -358,6 +359,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
                 };
               });
               assert.equal(layout.overflow,false,label);
+              if(!blog) assert.ok(layout.filters.length && layout.filters.every(f=>f==='brightness(0.45)'),`case text backdrop ${label}`);
               if(blog) {
                 assert.equal(layout.first,mobile?350:710,`post column ${label}`);
                 if(!mobile) assert.equal(layout.side,340,`related posts ${label}`);
