@@ -62,7 +62,8 @@ function checkSearch($,path,description) {
   const title=one('title').text();
   assert.equal(one('meta[name=robots]').attr('content'),'noindex,nofollow');
   assert.equal(one('meta[name=description]').attr('content'),description);
-  for(const [property,value] of Object.entries({title,description,type:'website',url:origin+path,site_name:'ReallyEnglish',locale:locale==='zh-cn'?'zh_CN':'en_GB'})) {
+  const territory=locale==='pt'?{}:{locale:locale==='zh-cn'?'zh_CN':'en_GB'};
+  for(const [property,value] of Object.entries({title,description,type:'website',url:origin+path,site_name:'ReallyEnglish',...territory})) {
     assert.equal(one(`meta[property="og:${property}"]`).attr('content'),value);
   }
   for(const [name,value] of Object.entries({card:'summary',title,description})) {
@@ -125,6 +126,8 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
         if(expected && validPt) {
           assert.equal(status,200,path);
           assert.equal($('html').attr('lang'),'pt');
+          checkSearch($,'/pt/',ptFixture.hero[1]);
+          assert.equal($('meta[property="og:locale"],link[hreflang]').length,0);
           assert.equal($('link[rel=canonical]').attr('href'),origin+'/pt/');
           assert.equal($('meta[name=robots]').attr('content'),'noindex,nofollow');
           assert.equal($('h1').text(),hostile);

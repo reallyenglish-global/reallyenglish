@@ -39,7 +39,7 @@ const json=JSON.stringify(schema).replace(/</g,'\\u003c');
 <meta name="robots" content="noindex,nofollow"/>
 <meta property="og:title" content={title}/>
 <meta property="og:description" content={description}/>
-<meta property="og:locale" content={locale==='zh-cn'?'zh_CN':'en_GB'}/>
+{locale!=='pt' && <meta property="og:locale" content={locale==='zh-cn'?'zh_CN':'en_GB'}/>}
 <meta property="og:type" content={resource && resource.type!=='CollectionPage'?'article':'website'}/>
 <meta property="og:site_name" content={organization.name}/>
 <meta property="og:url" content={url}/>

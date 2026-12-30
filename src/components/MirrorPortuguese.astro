@@ -1,6 +1,7 @@
 ---
 import '../styles/reallyenglish-mirror.css';
 import MirrorHeader from './MirrorHeader.astro';
+import MirrorSearchHead from './MirrorSearchHead.astro';
 import {reviewMedia} from '../lib/review-media';
 import type {reviewPortuguese} from '../lib/portuguese';
 type Props={copy:NonNullable<ReturnType<typeof reviewPortuguese>>};
@@ -13,9 +14,8 @@ const partners=[['pearson.png','Pearson'],['british-council.png','British Counci
 <html lang="pt">
 <head>
   <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>{copy.hero[0]}</title>
-  <meta name="description" content={copy.what.slice(1).join(' ')}/>
-  <meta name="robots" content="noindex,nofollow"/>
+  <MirrorSearchHead locale="pt" name={copy.hero[0]} title={copy.hero[0]}
+    description={copy.hero[1]} pageCanonical="https://www.reallyenglish.com/pt/"/>
   <link rel="canonical" href="https://www.reallyenglish.com/pt/"/>
 </head>
 <body class="re-mirror pt-home">
