@@ -1,16 +1,16 @@
 ---
 const { chinese, trial } = Astro.props;
 const t = chinese ? {
-  title: '联系我们', name: '姓名', email: '电子邮箱', company: '公司', message: '留言',
+  title: '测试表单（仅限虚构信息）', name: '姓名', email: '电子邮箱', company: '公司', message: '留言',
   notice: '请勿填写个人信息。姓名、邮箱、公司和留言只保留在本页，不会上传。系统仅按所选主题生成测试记录，不会联系你。',
   topic: '咨询主题', course: '课程咨询', partnership: '合作咨询', consent: '我同意提交所选咨询主题。',
-  send: '提交', unavailable: '请启用 JavaScript 后再试。',
+  send: '提交测试主题', unavailable: '请启用 JavaScript 后再试。',
   trial: '机构试用申请', cancel: '取消试用申请',
 } : {
-  title: 'Contact us', name: 'Name', email: 'Email', company: 'Company', message: 'Message',
+  title: 'Test form — fictional details only', name: 'Name', email: 'Email', company: 'Company', message: 'Message',
   notice: 'Do not enter personal information. Your name, email, company and message stay on this page. Only your selected topic is used to create a test record. You won’t receive a reply.',
   topic: 'Enquiry topic', course: 'Course enquiry', partnership: 'Partnership enquiry', consent: 'I agree to submit the selected topic.',
-  send: 'Submit', unavailable: 'Enable JavaScript to try this form.',
+  send: 'Submit test topic', unavailable: 'Enable JavaScript to try this form.',
   trial: 'Trial request', cancel: 'Cancel trial request',
 };
 ---

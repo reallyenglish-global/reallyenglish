@@ -37,7 +37,9 @@ try {
     assert.equal($('footer form, footer input, footer button').length,0,'no dummy subscription controls');
     assert.match($('footer').text(),/Company Reg. No. 16120581/);assert.match($('footer').text(),/VAT number: 369219369/);
     assert.match($('.nav-group').eq(1).text(),/Blended learning solution/);assert.equal($('.nav-group').eq(1).find('li li').length,3,'sector solutions has three nested destinations');assert.match($('.nav-group').eq(2).text(),/Our values/);
-    for(const e of $('img,video,source,script[src],link[href]').toArray()){const value=$(e).attr('src')||$(e).attr('href');if(value)assert.ok(value.startsWith('/'),`nonlocal resource: ${value}`);}
+    assert.equal($('head link[rel=canonical]').attr('href'),'https://www.reallyenglish.com');
+    assert.equal($('head link[rel=alternate][hreflang="zh-cn"]').attr('href'),'https://www.reallyenglish.com/zh-cn/');
+    for(const e of $('img,video,source,script[src],link[href]:not([rel=canonical],[rel=alternate][hreflang])').toArray()){const value=$(e).attr('src')||$(e).attr('href');if(value)assert.ok(value.startsWith('/'),`nonlocal resource: ${value}`);}
     for(const e of $('a.trial-button').toArray())assert.equal($(e).attr('href'),'/individual-org-direct?mirror-preview=1');
     const noQuery=await request('/');assert.doesNotMatch(noQuery.body,/Passionate about helping/);
     for(const host of ['127.0.0.1','partner.localhost','example.com'])assert.doesNotMatch((await request('/?mirror-preview=1',host)).body,/Passionate about helping/);

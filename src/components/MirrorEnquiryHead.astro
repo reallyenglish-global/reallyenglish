@@ -1,5 +1,5 @@
 ---
-import {enquiryText,type EnquiryLocale} from '../lib/enquiry-locales';
+import {enquiryPath,enquiryText,type EnquiryLocale} from '../lib/enquiry-locales';
 type Props = {locale: EnquiryLocale} & (
   {page:'trial'|'contact'} | {page:'home'; headline:string; description:string}
   | {page:'courses'; canonical?:string; headline:string; description:string; items:{name:string;description:string;url?:string}[]}
@@ -10,6 +10,12 @@ const copy=enquiryText[locale];
 const name='headline' in props?props.headline:copy[props.page];
 const title=`${name} | ReallyEnglish`;
 const description='description' in props?props.description:`ReallyEnglish — ${page==='trial'?copy.request:copy.details}`;
+// Pilot locales have no published equivalents. Keep them noindex and out of the public pair.
+const origin='https://www.reallyenglish.com';
+const published=locale==='en' || locale==='zh-cn';
+const paired=published && (page==='trial' || page==='contact');
+const canonical=paired ? origin+enquiryPath(locale,page)
+  : published && props.page==='courses' ? props.canonical : undefined;
 const schema={
   '@context':'https://schema.org',
   '@type':page==='courses'?'CollectionPage':page==='contact'?'ContactPage':'WebPage',
@@ -17,13 +23,19 @@ const schema={
     '@type':'ItemList',numberOfItems:props.items.length,
     itemListElement:props.items.map(({name,description,url},i)=>({'@type':'ListItem',position:i+1,name,description,url})),
   }:undefined,
-  url:props.page==='courses'?props.canonical:undefined,
+  url:canonical,
   name, description, inLanguage:locale,
   publisher:{'@type':'Organization',name:'ReallyEnglish'},
 };
 ---
 <script type="application/ld+json" is:inline set:html={JSON.stringify(schema).replace(/</g,'\\u003c')}></script>
 <title>{title}</title>
+{paired && <>
+  <link rel="canonical" href={canonical}/>
+  <link rel="alternate" hreflang="en" href={origin+enquiryPath('en',page)}/>
+  <link rel="alternate" hreflang="zh-cn" href={origin+enquiryPath('zh-cn',page)}/>
+  <meta property="og:url" content={canonical}/>
+</>}
 <meta name="description" content={description}/>
 <meta name="robots" content="noindex,nofollow"/>
 <meta property="og:title" content={title}/>

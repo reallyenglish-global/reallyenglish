@@ -1,7 +1,12 @@
 ---
+import MirrorMaterial from './MirrorMaterial.astro';
 import {reviewSuffix} from '../lib/review';
 import {reviewMedia} from '../lib/review-media';
 const zh=!!Astro.props.chinese;
+// Match the published canonical spellings, not the local language switcher paths.
+const enHome='https://www.reallyenglish.com';
+const zhHome=enHome+'/zh-cn/';
+const canonical=zh?zhHome:enHome;
 const headline=zh?'帮助人们自信地用英语交流':'Passionate about helping people communicate in English';
 const description=zh?'英语学习数字内容与平台解决方案':'Digital content and platform solutions for English language learning';
 const pack=reviewMedia(Astro.request);
@@ -17,7 +22,10 @@ import MirrorTestimonials from './MirrorTestimonials.astro';
 <html lang={zh?'zh-cn':'en'}>
 <head>
  <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
- <MirrorSearchHead locale={zh?'zh-cn':'en'} name={headline} description={description}
+ <link rel="canonical" href={canonical}/>
+ <link rel="alternate" hreflang="en" href={enHome}/>
+ <link rel="alternate" hreflang="zh-cn" href={zhHome}/>
+ <MirrorSearchHead pageCanonical={canonical} locale={zh?'zh-cn':'en'} name={headline} description={description}
    title={zh?'ReallyEnglish — 英语学习解决方案':'ReallyEnglish — English learning solutions'}/>
 </head>
 <body class="re-mirror">
@@ -35,6 +43,7 @@ import MirrorTestimonials from './MirrorTestimonials.astro';
   </section>
   <MirrorTestimonials quotes={zh ? pack?.chineseQuotes : pack?.quotes} zh={zh}/>
   <MirrorHomeSections zh={zh} media={!!pack}/>
+  <MirrorMaterial/>
  </main>
  <MirrorFooter/>
 <script>

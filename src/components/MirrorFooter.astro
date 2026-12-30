@@ -14,11 +14,19 @@ const zh=/^\/zh-cn(?:\/|$)/.test(Astro.url.pathname);
  </div> : <>
  <div class="section-inner footer-columns">
   <div class="footer-mission"><strong>Reallyenglish</strong><p>{zh?'我们与全球教育工作者合作，让英语教学更高效、更实惠，帮助学习者更自信地交流。':'Our mission is to work with educators worldwide to teach English efficiently and affordably, enriching lives by helping learners communicate with greater confidence.'}</p></div>
-  <div class="footer-sites"><p>{zh?'其他语言':'Other languages'}</p><a lang={zh?'en':'zh-cn'} href={(zh?'/':'/zh-cn')+suffix}>{zh?'English':'简体中文'}</a><p>Company Reg. No. 16120581</p><p>VAT number: 369219369</p></div>
-  <div><h2>{zh?'联系我们':'CONTACT US'}</h2><p>+44 (0) 20 71830470</p><p>partners@reallyenglish.com</p><p>167–169 Great Portland Street 5th Floor<br/>London W1W 5PF</p></div>
+  <div class="footer-sites"><p>{zh?'其他语言':'Other languages'}</p><a lang={zh?'en':'zh-cn'} href={(zh?'/':'/zh-cn')+suffix}>{zh?'English':'简体中文'}</a>
+   {!zh && <><p>Company Reg. No. 16120581</p><p>VAT number: 369219369</p></>}
+  </div>
+  <div><h2>{zh?'联系我们':'CONTACT US'}</h2>
+   {!zh && <p>+44 (0) 20 71830470</p>}
+   <p>partners@reallyenglish.com</p>
+   {!zh && <p>167–169 Great Portland Street 5th Floor<br/>London W1W 5PF</p>}
+  </div>
   <div><h2>{zh?'关注我们':'FOLLOW US'}</h2><p><a href="https://www.facebook.com/Reallyenglish/">Facebook</a></p><p><a href="https://www.linkedin.com/company/reallyenglish/about/">LinkedIn</a></p></div>
  </div>
- <div class="section-inner footer-meta"><span>© 2026 Reallyenglish. All rights reserved.</span><a href="https://www.reallyenglish.com/uk/privacy-policy">{zh?'隐私政策':'Privacy Policy'}</a></div>
+ <div class="section-inner footer-meta">
+  <span>© 2026 Reallyenglish{zh?' 版权所有':'. All rights reserved.'}</span>
+  <a href={zh?'https://www.reallyenglish.com/zh-cn/privacy':'https://www.reallyenglish.com/uk/privacy-policy'}>{zh?'隐私政策':'Privacy Policy'}</a></div>
  </>}
  </slot>
 </footer>
