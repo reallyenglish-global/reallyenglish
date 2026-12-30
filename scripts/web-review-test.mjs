@@ -66,8 +66,9 @@ function checkSearch($,path,description) {
   }
   return schema;
 }
-async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,validSolutions=true,validAbout=true,validResources=true,validLegacy=true) {
+async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,validSolutions=true,validAbout=true,validResources=true,validLegacy=true,validSupplement=true) {
   const server=spawn(process.execPath,['dist/server/entry.mjs'],{env:{...process.env,RE_MIRROR_PREVIEW:'',PUBLIC_CONTENT_MANIFEST:'scripts/redirect-fixture.json',
+    RE_REVIEW_CASE_SUPPLEMENT:catalogue,
     RE_REVIEW_LEGACY_COURSES:pack,RE_REVIEW_RESOURCES:pack,RE_REVIEW_ABOUT:pack,RE_REVIEW_SOLUTIONS:pack,RE_REVIEW_CATALOGUE:catalogue,RE_REVIEW_MEDIA:pack,RE_REVIEW_COURSE:pack,PORT:'0',HOST:'127.0.0.1',CMS_CONTENT_MODE:mode,CRM_MODE:crm,CMS_API_URL:'',
     BRAND_HOST_MAP:JSON.stringify({[host]:brand,'www.reallyenglish.com':'reallyenglish'})},stdio:['ignore','pipe','inherit']});
   const exit=once(server,'exit');
@@ -560,6 +561,29 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
       assert.equal((await get('/review-media/about-team-zh-13.webp')).status,showAbout?200:404);
       assert.equal((await get('/review-media/about-team-zh-13.webp','www.reallyenglish.com')).status,404);
       const hasResources=expected && !!pack && validResources;
+      const extraPath='/case-study-kio-university-0-0-4';
+      const extra=await get(extraPath);
+      const extraPage=load(extra.html);
+      const showExtra=expected && !!catalogue && validSupplement;
+      assert.equal(extraPage('main[data-resource="cases"]').length,Number(showExtra),extraPath);
+      if(showExtra){
+        assert.equal(extra.status,200);
+        assert.equal(extraPage('main h1').text(),'<b>Supplement</b>');
+        assert.equal(extraPage('main aside p').text(),'Sector: Example');
+        assert.equal(extraPage('main article p').first().text(),'<b>Body</b>');
+        assert.equal(extraPage('main img,main b,form,iframe,link[hreflang]').length,0);
+        assert.equal(extraPage('link[rel=canonical]').attr('href'),origin+extraPath);
+        assert.equal(extraPage('meta[name=robots]').attr('content'),'noindex,nofollow');
+        assert.equal(extraPage('.language a[lang="zh-cn"]').attr('href'),'/zh-cn');
+        assert.equal(extraPage('main .back').attr('href'),hasResources?caseEn:undefined);
+        assert.equal(extraPage('main aside a').attr('href'),hasResources?caseEn:undefined);
+      }
+      assert.ok(!(await get(extraPath,'www.reallyenglish.com')).html.includes('Supplement'));
+      for(const path of ['/review-media/case.json','/case-supplement/case.json','/provenance.json']){
+        const response=await get(path);
+        assert.equal(response.status,mode==='published' && !path.startsWith('/review-media/')?503:404,path);
+        assert.ok(!response.html.includes('Supplement'));
+      }
       for(const path of [caseEn,'/blog']) assert.equal(menu(`nav a[href="${path}"]`).length,Number(hasResources));
       for(const path of [...indexes,...articles.map(row=>row[1])]){
         const {status,html}=await get(path);
@@ -585,6 +609,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           }
         }
         if(path===caseEn || path===caseZh){
+          assert.equal($(`main a[href="${extraPath}"]`).length,0);
           assert.equal($('.language a[lang="zh-cn"]').attr('href'),caseZh);
           assert.equal($('.language a[lang="en"]').attr('href'),caseEn);
         }else {
@@ -661,6 +686,8 @@ try {
   await writeFile(join(dir,'catalogue.json'),JSON.stringify(book));
   const legacyFile=join(dir,'legacy-courses.json');
   await writeFile(legacyFile,JSON.stringify(legacy));
+  const extra={title:'<b>Supplement</b>',sector:'Sector: Example',rows:[['text','<b>Body</b>']]};
+  await writeFile(join(dir,'case.json'),JSON.stringify(extra));
   await check('demo','demo','reallyenglish',true,dir,dir);
   await check('demo','demo','reallyenglish',true,'',dir);
   await check('published','demo','reallyenglish',false,dir,dir);
@@ -687,5 +714,10 @@ try {
   book.cabin.zh.image='../outside';
   await writeFile(join(dir,'catalogue.json'),JSON.stringify(book));
   await check('demo','demo','reallyenglish',true,dir,dir,false);
+  extra.rows.push(['image','0']);
+  await writeFile(join(dir,'case.json'),JSON.stringify(extra));
+  await check('demo','demo','reallyenglish',true,dir,dir,false,true,true,true,true,false);
+  await rm(join(dir,'case.json'));
+  await check('demo','demo','reallyenglish',true,dir,dir,false,true,true,true,true,false);
 } finally {await rm(dir,{recursive:true,force:true});}
 console.log('PASS: isolated media, escaped quotes, exact routes, brand and mode checks');

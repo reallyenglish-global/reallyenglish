@@ -5,19 +5,19 @@ import type {resourcePage} from '../lib/resources';
 import {caseEn,caseZh,blogPages} from '../lib/resource-routes.mjs';
 import '../styles/reallyenglish-mirror.css';
 interface Props { resource:NonNullable<ReturnType<typeof resourcePage>> }
-const {path,data}=Astro.props.resource;
+const {path,data,story}=Astro.props.resource;
 const cn=path.startsWith('/zh-cn/');
 const lang=cn?'zh-cn':'en';
 const blog=path.startsWith('/blog');
 const group=blog?'blog':cn?'china':'cases';
 const index=blog?'/blog':cn?caseZh:caseEn;
-const story=data.stories.get(path);
-const list=[...data.stories.values()].filter(s=>s.group===group);
+const supplement=story?.id==='supplement';
+const list=data ? [...data.stories.values()].filter(s=>s.group===group) : [];
 const page=Math.max(0,blogPages.indexOf(path));
 const all=path==='/blog/all';
 const cards=blog && !all ? list.slice(page*10,page*10+10) : list;
-const intro=cn?data.china:data.cases;
-const title=blog?'Reallyenglish Blog':intro.title;
+const intro=cn?data?.china:data?.cases;
+const title=blog?'Reallyenglish Blog':intro?.title;
 const origin='https://www.reallyenglish.com';
 const image=(id:string)=>`/review-media/resource-${id}.webp`;
 const canonical=path==='/blog/page/1'?'/blog':path;
@@ -48,16 +48,16 @@ const readingTime=(post:typeof list[number])=>{
   <MirrorHeader courseLocale={lang} singleLanguage={!paired}/>
   <main id="main" data-resource={group}>
     {!blog ? <div class:list={['banner',{feature:story,compact:shortCase,large:cn && shortCase}]}>
-      <img src={image(story?.id ?? group)} alt=""/>
+      {!supplement && <img src={image(story?.id ?? group)} alt=""/>}
       <h1>{story?.title ?? title}</h1>
-      {story ? rows.slice(0,Math.max(0,lead)).map(([,line])=><p>{line}</p>) : <p>{intro.sub}</p>}
+      {story ? rows.slice(0,Math.max(0,lead)).map(([,line])=><p>{line}</p>) : <p>{intro?.sub}</p>}
     </div> : !story && <h1 class="sr-only">{title}</h1>}
     <div class:list={['layout',{blog,study:story && !blog,all}]}>
       {story ? <>
         {!blog && <aside class="sector">
           {lead>=0 && <p>{rows[lead][1]}</p>}
           <p class="meta">{story.category}</p>
-          <a href={index}>← {title}</a>
+          {data && <a href={index}>← {title}</a>}
         </aside>}
         <article class="story">
           {blog && <>
@@ -68,10 +68,10 @@ const readingTime=(post:typeof list[number])=>{
           {rows.slice(lead+1).map(([kind,line])=>kind==='heading'?<h2>{line}</h2>:
             kind==='image'?<img src={image(story.id+'-'+line)} alt="" loading="lazy"/>:
             <p class:list={{item:kind==='item'}}>{kind==='item'?'• ':''}{line}</p>)}
-          <a class="back" href={index}>
+          {data && <a class="back" href={index}>
             {blog && <img src={image(story.id)} alt="" loading="lazy"/>}
             ← {title}
-          </a>
+          </a>}
         </article>
       </> : <div class:list={['cards',{cases:!blog}]}>
         {columns.map(column=><div>
