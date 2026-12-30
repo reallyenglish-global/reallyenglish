@@ -41,7 +41,7 @@ import MirrorTestimonials from './MirrorTestimonials.astro';
    <div class="hero-copy"><h1 id="hero-title">{headline}</h1><p>{description}</p><a class="trial-button" href={(zh?'/zh-cn':'')+'/individual-org-direct' + suffix}>{zh?'免费试用':'START A FREE TRIAL'}</a></div>
    {pack ? <button type="button" class="motion-control">{zh?'播放背景视频':'Play background'}</button> : null}
   </section>
-  <MirrorTestimonials quotes={pack?.quotes}/>
+  <MirrorTestimonials quotes={zh ? pack?.chineseQuotes : pack?.quotes} zh={zh}/>
   <MirrorHomeSections zh={zh} media={!!pack}/>
   <MirrorMaterial/>
  </main>

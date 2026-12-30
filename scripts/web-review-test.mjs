@@ -315,6 +315,19 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
             assert.equal($('.footer-meta a').text(),'隐私政策');
           } else assert.equal($('.footer-meta a').attr('href'),origin+'/uk/privacy-policy');
           assert.equal($('.footer-sites a[lang]').attr('href'),zh?'/':'/zh-cn');
+          if(path==='/zh-cn') {
+            assert.equal($('.testimonials').attr('aria-label'),'客户评价');
+            assert.equal($('.testimonials button[data-step="1"]').attr('aria-label'),'下一条评价');
+            if(pack) {
+              // Never substitute another customer's translation for an unknown quote.
+              assert.deepEqual($('.testimonials blockquote p').toArray().map(el=>$(el).text()),['<b>好评</b>','Original']);
+              assert.deepEqual($('.testimonials blockquote strong').toArray().map(el=>$(el).text()),['Test','Other']);
+              assert.equal($('.testimonials blockquote b').length,0);
+              assert.deepEqual($('.testimonials blockquote span').toArray().map(el=>$(el).text()),['评审员','Teacher']);
+            } else {
+              assert.equal($('.testimonials [data-sample]').first().text(),'布局示例 · 课程内容');
+            }
+          }
           if(path==='/' || path==='/zh-cn') checkSearch($,path,$('.hero-copy p').text());
           else {
             assert.equal($('.skip-link[href="#main"]').length,1);
@@ -335,7 +348,8 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
             assert.ok(html.includes('ReallyEnglish'));
             assert.equal($('video').length,Number(Boolean(pack)));
             if (pack) {
-              assert.equal($('blockquote p').text(),'<b>Test</b>');
+              assert.deepEqual($('blockquote p').toArray().map(el=>$(el).text()),['<b>Test</b>','Original']);
+              assert.deepEqual($('blockquote span').toArray().map(el=>$(el).text()),['Reviewer','Teacher']);
               assert.equal($('blockquote b').length,0);
               assert.equal($('.partner-logos img').length,5);
               assert.equal($('.feature-tile img').length,8);
@@ -905,7 +919,7 @@ const dir=await mkdtemp(join(tmpdir(),'review-pack-'));
 try {
   const {files}=await import('../src/lib/review-files.mjs');
   for (const file of files) await writeFile(join(dir,file),'synthetic');
-  await writeFile(join(dir,'quotes.json'),JSON.stringify([{quote:'<b>Test</b>',name:'Test',role:'Reviewer'}]));
+  await writeFile(join(dir,'quotes.json'),JSON.stringify([{quote:'<b>Test</b>',name:'Test',role:'Reviewer','zh-cn':{quote:'<b>好评</b>',role:'评审员'}}, {quote:'Original',name:'Other',role:'Teacher'}]));
   for(const file of ['starter-banner.png','starter-app.png']) await writeFile(join(dir,file),'synthetic');
   const sample=title=>({title,overview:'Overview',facts:['<b>lesson</b>',...(title==='示例'?['水平级别：初级','课文数量：12']:['Level: A1','Lessons: 12'])],features:'Features',items:['Item'],about:'About',paragraphs:[hostile],draft:'unpublished-sentinel'});
   await writeFile(join(dir,'starter.json'),JSON.stringify({en:sample('Sample'),'zh-cn':sample('示例')}));
