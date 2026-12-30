@@ -170,12 +170,36 @@ try {
         const email = page.locator('#review-email');
         const status = page.locator('#review-status');
         await page.selectOption('#review-topic', topic);
-        await page.click('#review-fill');
+        const toggle = page.locator('.menu-toggle');
+        const groups = page.locator('header .nav-group summary');
+        const opened = page.locator('header details[open]');
+        if (await toggle.isVisible()) await toggle.click();
+        assert.equal(await groups.count(), 4);
+        for (const item of await groups.all()) {
+          await item.click();
+          assert.equal(await opened.count(), 1);
+          assert.ok(await item.evaluate(el => el.parentElement.open));
+        }
+        await groups.first().press('Enter');
+        assert.equal(await opened.count(), 1);
+        await page.locator('header .language summary').click();
+        assert.equal(await opened.count(), 1);
+        await page.locator('#review-title').click();
+        assert.equal(await opened.count(), 0);
+        if (await toggle.isVisible()) await toggle.click();
+        await groups.first().click();
+        await page.keyboard.press('Escape');
+        assert.equal(await opened.count(), 0);
+        assert.equal(await page.locator('#review-fill').count(), 0);
+        assert.equal(await send.innerText(), zh ? '提交' : 'Submit');
+        assert.doesNotMatch(await page.locator('#review-contact').innerText(), /示例|样例|\b(?:demo|sample|example)\b/i);
+        assert.match(await page.locator('#review-notice').innerText(), zh ? /不会上传/ : /stay on this page/);
         assert.equal(await consent.isChecked(), false);
-        assert.match(await email.inputValue(), /@example\.invalid$/);
+        assert.equal(await email.inputValue(), '');
+        await email.fill('LOCAL_ONLY@example.invalid');
         for (const field of ['name', 'company', 'message']) {
           const input = page.locator('#review-' + field);
-          assert.ok(await input.inputValue());
+          assert.equal(await input.inputValue(), '');
           await input.fill('LOCAL_ONLY_' + field);
         }
         await send.click();

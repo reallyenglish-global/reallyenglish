@@ -63,7 +63,7 @@ const groups = [
    <a href={enquiryPath(pilot.locale,'trial')}>{language.trial}</a>
    <a class="contact-link" href={enquiryPath(pilot.locale,'contact')}>{language.contact}</a>
  </> : <>
- {groups.map(group=><details class="nav-group"><summary>{chinese && group.label==='COURSES'?'课程':chinese && solutions && group.label==='SOLUTIONS'?'解决方案':chinese && about && group.label==='ABOUT US'?'关于我们':chinese && resources && group.label==='RESOURCES'?'资源':group.label}</summary><div class="dropdown"><ul>
+ {groups.map(group=><details class="nav-group" name="site-menu"><summary>{chinese && group.label==='COURSES'?'课程':chinese && solutions && group.label==='SOLUTIONS'?'解决方案':chinese && about && group.label==='ABOUT US'?'关于我们':chinese && resources && group.label==='RESOURCES'?'资源':group.label}</summary><div class="dropdown"><ul>
   {group.label==='COURSES' && directoryPath && <li><a href={directoryPath} aria-current={onDirectory?'page':undefined}><strong>{chinese?'全部课程':'All courses'}</strong></a></li>}
   {group.links.map(link=>{
   const item=catalogue?.menu.get(link) ?? solutions?.menu.get(link) ?? about?.menu.get(link) ?? resources?.menu.get(link);
@@ -76,7 +76,7 @@ const groups = [
  </slot>
  </nav>
  { !published && <>
- <details class="language"><summary aria-label={language.language} title={language.language}>
+ <details class="language" name="site-menu"><summary aria-label={language.language} title={language.language}>
    {standardNav ? <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
     <circle cx="10" cy="10" r="8"/><ellipse cx="10" cy="10" rx="3.5" ry="8"/><path d="M2 10h16M4 5h12M4 15h12"/>
    </svg> : `${language.short} ▾`}
@@ -139,15 +139,31 @@ const groups = [
 <script>
  const toggle = document.querySelector<HTMLButtonElement>('.menu-toggle');
  const nav = document.querySelector<HTMLElement>('#primary-nav');
- const language=document.querySelector<HTMLDetailsElement>('header .language');
- language?.addEventListener('toggle',()=>{
-   if (!language.open) return;
-   toggle?.setAttribute('aria-expanded','false');nav?.classList.remove('is-open');
-   nav?.querySelectorAll('details').forEach(item=>item.open=false);
- });
+ const menus = document.querySelectorAll<HTMLDetailsElement>('header.site-header details');
+ function closeNav() {
+   toggle?.setAttribute('aria-expanded','false');
+   nav?.classList.remove('is-open');
+ }
+ // Native details grouping also works without JavaScript. Close siblings on
+ // activation for browsers without support for the name attribute.
  document.addEventListener('click',event=>{
-   if (language && event.target instanceof Node && !language.contains(event.target)) language.open=false;
+   const target = event.target;
+   if (!(target instanceof Node)) return;
+   for (const menu of menus) if (menu.open && !menu.contains(target)) menu.open=false;
+   if (!nav?.contains(target) && !toggle?.contains(target)) closeNav();
  });
- toggle?.addEventListener('click',()=>{const expanded=toggle.getAttribute('aria-expanded')==='true';toggle.setAttribute('aria-expanded',String(!expanded));nav?.classList.toggle('is-open',!expanded);});
- document.addEventListener('keydown',event=>{if(event.key==='Escape'){document.querySelectorAll<HTMLDetailsElement>('header details[open]').forEach(detail=>detail.open=false);toggle?.setAttribute('aria-expanded','false');nav?.classList.remove('is-open');if(window.innerWidth<=760)toggle?.focus();}});
+ toggle?.addEventListener('click',()=>{
+   const opening=toggle.getAttribute('aria-expanded')!=='true';
+   toggle.setAttribute('aria-expanded',String(opening));
+   nav?.classList.toggle('is-open',opening);
+ });
+ document.addEventListener('keydown',event=>{
+   if(event.key!=='Escape') return;
+   const open=Array.from(menus).find(menu=>menu.open);
+   if (!open && !nav?.classList.contains('is-open')) return;
+   if (open) open.open=false;
+   const focus=nav?.classList.contains('is-open') ? toggle : open?.querySelector('summary');
+   closeNav();
+   focus?.focus();
+ });
 </script>
