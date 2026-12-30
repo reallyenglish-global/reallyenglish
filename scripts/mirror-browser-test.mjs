@@ -72,5 +72,43 @@ try{
  }
  assert.deepEqual(external,[]);
  console.log('PASS: mobile Contact navigation, locale switch, direct contact details');
+ for(const width of [320,390,1440]) {
+   await page.setViewportSize({width,height:900});
+   for(const prefix of ['', '/zh-cn']) {
+     const origin=`http://localhost:${port}${prefix}`;
+     await page.goto(origin+'/individual-org-direct?mirror-preview=1');
+     const checkHero=async()=>{
+       const hero=await page.locator('main').evaluate(el=>({
+         width:el.getBoundingClientRect().width, background:getComputedStyle(el).backgroundImage,
+         overflow:document.documentElement.scrollWidth-innerWidth,
+         bottom:el.getBoundingClientRect().bottom,
+       }));
+       assert.equal(hero.width,width);
+       assert.equal(hero.overflow,0);
+       assert.match(hero.background,/gradient/);
+       assert.ok(hero.bottom>=900);
+       assert.equal(await page.locator('form,input,textarea,iframe,main button').count(),0);
+     };
+     await checkHero();
+     const cta=page.locator('main .trial-button');
+     const contrast=await cta.evaluate(link=>{
+       const luminance=rgb=>rgb.match(/\d+/g).map(Number)
+         .map(c=>c<=10?c/3294.6:((c/255+.055)/1.055)**2.4)
+         .reduce((sum,c,i)=>sum+c*[.2126,.7152,.0722][i],0);
+       const style=getComputedStyle(link);
+       const ink=luminance(style.color),surface=luminance(style.backgroundColor);
+       return (Math.max(ink,surface)+.05)/(Math.min(ink,surface)+.05);
+     });
+     assert.ok(contrast>=4.5,`trial CTA contrast: ${contrast}`);
+     await cta.click();
+     assert.equal(page.url(),origin+'/contact-reallyenglish?mirror-preview=1');
+     await checkHero();
+     const card=await page.locator('main section').boundingBox();
+     assert.equal(card.width,Math.min(width-40,864));
+     assert.equal(card.x,(width-card.width)/2);
+   }
+ }
+ assert.deepEqual(external,[]);
+ console.log('PASS: full-width trial and contact heroes, localized contact CTA and responsive card');
  console.log('PASS: desktop/mobile no overflow, all images load, mobile navigation and Escape, zero external requests or forms');
 }finally{await browser?.close();child.kill('SIGTERM');await Promise.race([new Promise(r=>child.once('exit',r)),delay(3000)]);if(child.exitCode===null)child.kill('SIGKILL');}
