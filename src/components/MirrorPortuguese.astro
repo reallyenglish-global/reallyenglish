@@ -1,0 +1,84 @@
+---
+import '../styles/reallyenglish-mirror.css';
+import MirrorHeader from './MirrorHeader.astro';
+import {reviewMedia} from '../lib/review-media';
+import type {reviewPortuguese} from '../lib/portuguese';
+type Props={copy:NonNullable<ReturnType<typeof reviewPortuguese>>};
+const {copy}=Astro.props;
+const media=!!reviewMedia(Astro.request);
+const icons=['client-driven.svg','accelerated-learning.svg','learner-focused.svg','affordable.svg'];
+const partners=[['pearson.png','Pearson'],['british-council.png','British Council'],['cambridge.png','Cambridge University Press'],['mcgraw-hill.png','McGraw Hill Education'],['harper-collins.png','HarperCollins Publishers']];
+---
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>{copy.hero[0]}</title>
+  <meta name="description" content={copy.what.slice(1).join(' ')}/>
+  <meta name="robots" content="noindex,nofollow"/>
+  <link rel="canonical" href="https://www.reallyenglish.com/pt/"/>
+</head>
+<body class="re-mirror pt-home">
+ <MirrorHeader/>
+ <main id="main" class="mirror-home">
+  <section class="pt-hero">
+   <div class="section-inner">
+    {media && <img src="/review-media/reallyenglish-logo.png" width="250" alt="Reallyenglish"/>}
+    <h1>{copy.hero[0]}</h1><p>{copy.hero[1]}</p>
+   </div>
+  </section>
+  <section class="content-panel"><div class="section-inner">
+   <h2>{copy.what[0]}</h2><h3>{copy.what[1]}</h3>
+   {copy.what.slice(2).map(line=><p>{line}</p>)}
+  </div></section>
+  <div class="feature-row section-inner">
+   {copy.benefits.map(([title,description],i)=><div class="feature-tile">
+    {media && <img src={`/review-media/${icons[i]}`} alt="" loading="lazy"/>}
+    <h3>{title}</h3><p>{description}</p>
+   </div>)}
+  </div>
+  <section class="content-panel"><div class="section-inner">
+   <h2>{copy.how[0]}</h2>{copy.how.slice(1).map(line=><p>{line}</p>)}
+  </div></section>
+  <section class="app-promotion" lang="en"><div class:list={['section-inner',{'app-grid':media}]}>
+   {media && <img class="app-devices" src="/review-media/app-progress.png" alt="" loading="lazy"/>}
+   <div><h2>{copy.app[0]}</h2><p>{copy.app[1]}</p></div>
+  </div></section>
+  <section class="content-panel values"><div class="section-inner">
+   <h2>{copy.values[0]}</h2>{copy.values.slice(1).map(line=><p>{line}</p>)}
+  </div></section>
+  <section class="partnerships" lang="en"><div class="section-inner">
+   <h2>{copy.partners}</h2>
+   <div class="partner-logos">{partners.map(([image,name])=>media ? <img src={`/review-media/${image}`} alt={name} loading="lazy"/> : <span>{name}</span>)}</div>
+  </div></section>
+ </main>
+ <footer class="site-footer"><div class="section-inner">
+  {media && <img src="/review-media/reallyenglish-logo.png" width="160" alt="Reallyenglish" loading="lazy"/>}
+  <div class="contacts">
+   <p>{copy.mission}</p>
+   <address>{copy.phone}<br/><a href={`mailto:${copy.email}`}>{copy.email}</a><br/>{copy.address}</address>
+  </div>
+  <p lang="en">{copy.copyright}</p>
+ </div></footer>
+</body>
+</html>
+<style>
+ /* Keep the catch-all route's narrow document styles out of this homepage. */
+ body.re-mirror.pt-home{max-width:none;padding:0}
+ .pt-hero{display:grid;align-items:center;min-height:calc(max(600px,40vw) - 76px);padding:24px 0 100px;text-align:center;background:linear-gradient(45deg,#30985a,#127d3b);color:white}
+ .pt-hero img,footer img{filter:brightness(0) invert(1);max-width:100%;margin:auto}
+ .pt-hero h1{font-size:clamp(31.55px,3.75vw,54px);line-height:1.4;margin:12px 0;font-weight:700}
+ .pt-hero p{font-size:24px;line-height:1.4;margin:0}
+ .pt-home h2{font-weight:700}
+ .pt-home .content-panel h2{font-size:clamp(31px,3.75vw,54px)}
+ .pt-home .values h2{font-size:clamp(26px,2.5vw,36px);color:#222}
+ .values .section-inner{max-width:760px}
+ @media(max-width:760px){.pt-hero h1,.pt-hero p{line-height:1.25}.pt-hero img{width:200px}}
+ .re-mirror .values{background:white}
+ .partner-logos{flex-wrap:wrap}
+ .re-mirror .site-footer{background:#606060;color:white;overflow-wrap:anywhere}
+ .contacts{display:grid;gap:32px;margin:24px auto;padding-bottom:24px;border-bottom:1px solid #888}
+ @media(min-width:761px){.contacts{grid-template-columns:1fr 1fr;gap:64px}}
+ .contacts p{margin:0}
+ address{font-style:normal}
+</style>

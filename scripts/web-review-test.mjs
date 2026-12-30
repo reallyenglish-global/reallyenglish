@@ -66,9 +66,13 @@ function checkSearch($,path,description) {
   }
   return schema;
 }
+const ptFixture={hero:[hostile,'Description'],what:['What','Lead','A','B','C'],
+  benefits:Array.from({length:4},(_,i)=>['Benefit '+i,'Detail']),how:['How','D','E'],app:['App','F'],
+  values:['Values','G','H'],partners:'Partners',mission:'Mission',phone:'123 | 456',email:'demo@example.invalid',address:'Address',copyright:'Copyright'};
+let ptDir='',validPt=false;
 async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,validSolutions=true,validAbout=true,validResources=true,validLegacy=true,validSupplement=true) {
   const server=spawn(process.execPath,['dist/server/entry.mjs'],{env:{...process.env,RE_MIRROR_PREVIEW:'',PUBLIC_CONTENT_MANIFEST:'scripts/redirect-fixture.json',
-    RE_REVIEW_CASE_SUPPLEMENT:catalogue,
+    RE_REVIEW_CASE_SUPPLEMENT:catalogue,RE_REVIEW_PORTUGUESE:ptDir,
     RE_REVIEW_LEGACY_COURSES:pack,RE_REVIEW_RESOURCES:pack,RE_REVIEW_ABOUT:pack,RE_REVIEW_SOLUTIONS:pack,RE_REVIEW_CATALOGUE:catalogue,RE_REVIEW_MEDIA:pack,RE_REVIEW_COURSE:pack,PORT:'0',HOST:'127.0.0.1',CMS_CONTENT_MODE:mode,CRM_MODE:crm,CMS_API_URL:'',
     BRAND_HOST_MAP:JSON.stringify({[host]:brand,'www.reallyenglish.com':'reallyenglish'})},stdio:['ignore','pipe','inherit']});
   const exit=once(server,'exit');
@@ -84,6 +88,29 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           let html='';res.on('data',b=>html+=b);res.on('end',()=>resolve({html,status:res.statusCode,...(withHeaders ? {headers:res.headers} : {})}));
         }).on('error',reject);
       });
+      for(const path of ['/pt','/pt/']) {
+        const {status,html}=await get(path);
+        const $=load(html);
+        if(expected && validPt) {
+          assert.equal(status,200,path);
+          assert.equal($('html').attr('lang'),'pt');
+          assert.equal($('link[rel=canonical]').attr('href'),origin+'/pt/');
+          assert.equal($('meta[name=robots]').attr('content'),'noindex,nofollow');
+          assert.equal($('h1').text(),hostile);
+          assert.equal($('#injected,iframe,form,video,script[src^=http],img[src^=http]').length,0);
+          assert.equal($('.language a[lang=pt][aria-current=page]').attr('href'),'/pt/');
+          assert.equal($('.language a[lang=en]').attr('href'),'/');
+          assert.equal($('.language a[lang=zh-cn]').attr('href'),'/zh-cn');
+          assert.equal($('footer a[href^="mailto:"]').attr('href'),'mailto:'+ptFixture.email);
+          assert.equal($('main img').length,pack?11:0);
+          for(const text of Object.values(ptFixture).flat(2)) assert.ok($('body').text().includes(text));
+        } else {
+          assert.notEqual(status,200);
+          assert.ok(!html.includes(ptFixture.email));
+        }
+        assert.notEqual((await get(path,'www.reallyenglish.com')).status,200);
+      }
+      if(expected) for(const path of ['/pt/portuguese.json','/review-media/portuguese.json','/portuguese.json','/pt/courses']) assert.equal((await get(path)).status,404,path);
       const routes = {'/':'Passionate about helping people communicate in English',
         '/zh-cn':'帮助人们自信地用英语交流', '/zh-cn/individual-org-direct':'免费试用',
         '/individual-org-direct':'START A FREE TRIAL', '/contact-reallyenglish':'Contact us',
@@ -100,7 +127,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           assert.equal($('form,input,iframe,a[href*="mirror-preview"]').length,0);
           assert.equal($('a[href="#review-only"],#review-only').length,0);
           assert.doesNotMatch($('body').text(), /(?:p?review only|in this preview|预览版)/i);
-          assert.equal($('.language a[lang=pt]').attr('href'),'https://www.reallyenglish.com/pt/');
+          assert.equal($('.language a[lang=pt]').attr('href'),validPt?'/pt/':origin+'/pt/');
           const zh = path.startsWith('/zh-cn');
           assert.equal($('.brand').attr('href'),zh?'/zh-cn':'/');
           assert.equal($('.language a[lang="zh-cn"]').attr('href'),zh?path:path==='/'?'/zh-cn':'/zh-cn'+path);
@@ -688,11 +715,17 @@ try {
   await writeFile(legacyFile,JSON.stringify(legacy));
   const extra={title:'<b>Supplement</b>',sector:'Sector: Example',rows:[['text','<b>Body</b>']]};
   await writeFile(join(dir,'case.json'),JSON.stringify(extra));
+  ptDir=dir;
+  const ptFile=join(dir,'portuguese.json');
+  await writeFile(ptFile,JSON.stringify(ptFixture));
+  validPt=true;
   await check('demo','demo','reallyenglish',true,dir,dir);
   await check('demo','demo','reallyenglish',true,'',dir);
   await check('published','demo','reallyenglish',false,dir,dir);
   await check('demo','twenty','reallyenglish',false,dir,dir);
   await check('demo','demo','partner-demo',false,dir,dir);
+  validPt=false;
+  await writeFile(ptFile,JSON.stringify({...ptFixture,how:['How','D','https://example.invalid']}));
   await rm(join(dir,'solution-figure-1-zh.webp'));
   await check('demo','demo','reallyenglish',true,dir,dir,true,false);
   await writeFile(join(dir,'solution-figure-1-zh.webp'),'fixture');

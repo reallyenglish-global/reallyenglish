@@ -5,6 +5,9 @@ import { loadCmsPage } from '../lib/content';
 const host = Astro.request.headers.get('host') || '';
 import MirrorContact from '../components/MirrorContact.astro';
 const path = Astro.url.pathname;
+import {reviewPortuguese} from '../lib/portuguese';
+import MirrorPortuguese from '../components/MirrorPortuguese.astro';
+const portuguese=(path==='/pt' || path==='/pt/') && reviewPortuguese(Astro.request);
 import {reviewPolicy} from '../lib/policies';
 import MirrorPolicy from '../components/MirrorPolicy.astro';
 const policy=reviewPolicy(Astro.request,path);
@@ -44,8 +47,9 @@ const homeZh=showMirror(host,Astro.url) && (path==='/zh-cn'||path==='/zh-cn/');
 const trialZh=showMirror(host,Astro.url) && path==='/zh-cn/individual-org-direct';
 const contactPreview = showMirror(host, Astro.url)
   && ['/contact-reallyenglish','/zh-cn/contact-reallyenglish'].includes(path);
-const page = policy || pilot || homeZh || trialZh || resource || about || solution || directory || legacy || entry || course || contactPreview ? null : await loadCmsPage(host, path);
+const page = portuguese || policy || pilot || homeZh || trialZh || resource || about || solution || directory || legacy || entry || course || contactPreview ? null : await loadCmsPage(host, path);
 if (page instanceof Response) return page;
-if (!policy && !page && !pilot && !homeZh && !trialZh && !resource && !about && !solution && !directory && !legacy && !entry && !course && !contactPreview) return new Response('Not found', {status:404});
+if (!portuguese && !policy && !page && !pilot && !homeZh && !trialZh && !resource && !about && !solution && !directory && !legacy && !entry && !course && !contactPreview) return new Response('Not found', {status:404});
 ---
-{policy ? <MirrorPolicy policy={policy}/> : pilot && PilotPage ? <PilotPage locale={pilot.locale}/> : homeZh ? <ReallyenglishMirror chinese/> : trialZh ? <MirrorTrial chinese/> : resource ? <MirrorResources resource={resource}/> : about ? <MirrorAbout page={about}/> : solution ? <MirrorSolution solution={solution}/> : directory ? <MirrorDirectory catalogue={catalogue} starter={starter}/> : legacy ? <MirrorLegacyCourse course={legacy}/> : entry ? <MirrorCourse course={entry} lang={entry.chinese?'zh-cn':entry.locale} catalogue/> : course ? <MirrorCourse course={course} lang={lang}/> : page ? <CmsPage page={page} /> : <MirrorContact chinese={path.startsWith('/zh-cn/')} />}
+{portuguese ? <MirrorPortuguese copy={portuguese}/> :
+ policy ? <MirrorPolicy policy={policy}/> : pilot && PilotPage ? <PilotPage locale={pilot.locale}/> : homeZh ? <ReallyenglishMirror chinese/> : trialZh ? <MirrorTrial chinese/> : resource ? <MirrorResources resource={resource}/> : about ? <MirrorAbout page={about}/> : solution ? <MirrorSolution solution={solution}/> : directory ? <MirrorDirectory catalogue={catalogue} starter={starter}/> : legacy ? <MirrorLegacyCourse course={legacy}/> : entry ? <MirrorCourse course={entry} lang={entry.chinese?'zh-cn':entry.locale} catalogue/> : course ? <MirrorCourse course={course} lang={lang}/> : page ? <CmsPage page={page} /> : <MirrorContact chinese={path.startsWith('/zh-cn/')} />}

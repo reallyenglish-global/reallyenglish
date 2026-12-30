@@ -1,5 +1,6 @@
 ---
 import {reviewSuffix} from '../lib/review';
+import {reviewPortuguese} from '../lib/portuguese';
 const suffix = reviewSuffix(Astro.request.headers.get('host') || '');
 import {reviewCourses,reviewMedia} from '../lib/review-media';
 import {reviewSolutions} from '../lib/solutions';
@@ -26,12 +27,14 @@ const zhTarget=caseIndex ? caseZh : onDirectory ? directoryPaths['zh-cn'] : entr
 const starterPath=(chinese?'/zh-cn':'')+'/practical-english-starter';
 import {enquiryPath,enquiryText,pilotLocales,pilotRoute} from '../lib/enquiry-locales';
 const pilot=pilotRoute(Astro.request.headers.get('host')||'',Astro.url.pathname);
+const localPt=!pilot && !!reviewPortuguese(Astro.request);
+const portuguese=localPt && ['/pt','/pt/'].includes(Astro.url.pathname);
 const pilotText=pilot && enquiryText[pilot.locale];
 const language=enquiryText[pilot?.locale ?? (chinese?'zh-cn':'en')];
 const home=pilot?.page==='home' || ['/','/zh-cn','/zh-cn/'].includes(Astro.url.pathname);
 const courseIndex=pilot?.page==='courses';
 const enquiryPage=courseIndex?'courses':home?'home':trial?'trial':contactLocale?'contact':null;
-const homePath=enquiryPath(pilot?.locale ?? (chinese?'zh-cn':'en'),'home');
+const homePath=portuguese?'/pt/':enquiryPath(pilot?.locale ?? (chinese?'zh-cn':'en'),'home');
 const published = Astro.slots.has('navigation');
 const standardNav = !published && !pilot;
 const groups = [
@@ -74,7 +77,8 @@ const groups = [
   </summary>
   <div class="dropdown language-menu">
    <a lang="en" href={target + suffix}>{singleLanguage || courseIndex?'English homepage':'English'}</a>
-   <a lang="pt" href="https://www.reallyenglish.com/pt/" rel="noreferrer">{courseIndex?'Português — página inicial ↗':'Português ↗'}</a>
+   {localPt ? <a lang="pt" href="/pt/" aria-current={portuguese?'page':undefined}>Português</a> :
+    <a lang="pt" href="https://www.reallyenglish.com/pt/" rel="noreferrer">{courseIndex?'Português — página inicial ↗':'Português ↗'}</a>}
    <a lang="zh-cn" href={zhTarget + suffix}>{singleLanguage || courseIndex?'简体中文首页':'简体中文'}</a>
    {!suffix && enquiryPage && pilotLocales.map(locale=><a lang={locale} href={enquiryPath(locale,enquiryPage)}>{enquiryText[locale].name}</a>)}
   </div>
