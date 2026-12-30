@@ -296,6 +296,48 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
       assert.equal((await get('/review-media/catalogue.json')).status,404);
       assert.equal((await get('/business-speaking','www.reallyenglish.com')).html.includes('data-catalogue'),false);
       const showSolutions=expected && !!pack && validSolutions;
+      if (showSolutions && valid && validAbout && validResources && catalogue && process.env.MIRROR_PLAYWRIGHT_MODULE) {
+        const {chromium}=await import(process.env.MIRROR_PLAYWRIGHT_MODULE);
+        const browser=await chromium.launch();
+        try {
+          const page=await browser.newPage();
+          const origin=`http://127.0.0.1:${port}`;
+          // Use the compiled review HTML and CSS; pack fixtures contain text instead of image bytes.
+          await page.route('**/*',async route=>{
+            const request=route.request(),url=new URL(request.url());
+            if(url.origin!==origin) return route.abort();
+            if(request.resourceType()==='document') return route.fulfill({contentType:'text/html',body:(await get(url.pathname)).html});
+            if(request.resourceType()==='image') return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"/>'});
+            return route.continue();
+          });
+          for(const width of [390,1440]) {
+            await page.setViewportSize({width,height:900});
+            const mobile=width===390;
+            for(const [key,,en,zh] of solutions) for(const path of [en,zh]) {
+              await page.goto(origin+path);
+              const layout=await page.evaluate(()=>{
+                const rect=selector=>document.querySelector(selector)?.getBoundingClientRect();
+                return {bottom:rect('.solution-hero').bottom,title:rect('h1').width,overflow:document.documentElement.scrollWidth>innerWidth,
+                  diagram:rect('main > .split img')?.x,support:rect('div > .split img')?.width,benefit:rect('.benefits h2')?.width,
+                  cover:rect('article img')?.width,headingBottom:rect('article h3')?.bottom,coverTop:rect('article img')?.top};
+              });
+              const label=`${path} at ${width}`;
+              assert.equal(layout.overflow,false,label);
+              assert.equal(layout.bottom,key==='blend'?(mobile?275:460):(mobile?700:600),`hero boundary ${label}`);
+              assert.equal(layout.title,mobile?320:1050,`headline width ${label}`);
+              if(key==='blend') {
+                assert.equal(layout.diagram,mobile?35:825,`intro diagram alignment ${label}`);
+                assert.equal(layout.support,mobile?320:420,`support image ${label}`);
+              } else {
+                assert.equal(layout.benefit,mobile?350:1080,`stacked benefits ${label}`);
+                assert.equal(layout.cover,193,`course cover ${label}`);
+                assert.ok(layout.headingBottom<=layout.coverTop,`title before cover ${label}`);
+              }
+            }
+          }
+          console.log('PASS: desktop and mobile Solutions geometry in both languages');
+        } finally {await browser.close();}
+      }
       for(const [,label,en,zh,keys] of solutions){
         assert.equal(menu(`nav a[href="${en}"]`).length,Number(showSolutions),label);
         for(const path of [en,zh]){
