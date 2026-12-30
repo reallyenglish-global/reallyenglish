@@ -1,4 +1,5 @@
 ---
+import MirrorSearchHead from './MirrorSearchHead.astro';
 import MirrorHeader from './MirrorHeader.astro';
 import MirrorFooter from './MirrorFooter.astro';
 import '../styles/reallyenglish-mirror.css';
@@ -8,6 +9,18 @@ const entry:Entry|undefined=Astro.props.catalogue?course:undefined;
 const zh=lang==='zh-cn';
 const origin='https://www.reallyenglish.com';
 const path='/practical-english-starter';
+const canonical=origin+Astro.url.pathname;
+// Only use visible copy. Starter has labeled facts; catalogue pages are free text.
+const facts:string[]=entry?[]:course.facts;
+const level=facts.find(line=>/^\s*(?:level|cefr level|course level|级别|水平级别|课程级别|等级|适合水平)\s*[:：]\s*\S/i.test(line));
+const lessons=facts.find(line=>/^\s*(?:lessons|number of lessons|课时|课数|课文数量|课程数量)\s*[:：]\s*\S/i.test(line));
+const educationalLevel=level?.replace(/^[^:：]+[:：]/,'').trim();
+const excerpt=entry?.parts.find(p=>p.kind==='paragraph') ?? entry?.parts.find(p=>p.kind==='list');
+const summary=entry
+  ? [entry.title,excerpt?.lines[0]].filter(Boolean).join(' — ')
+  : [level,lessons,course.paragraphs[0]].filter(Boolean).join(' · ');
+const text=Array.from(summary.replace(/\s+/g,' ').trim());
+const description=text.length>180?text.slice(0,179).join('').trimEnd()+'…':text.join('');
 const labels=zh?['口语（Speaking）课文示例','听力（Listening）课文示例','下载混合式教材样本']:
   ['View a demo speaking lesson','View a demo listening lesson','View sample blended material'];
 ---
@@ -15,19 +28,20 @@ const labels=zh?['口语（Speaking）课文示例','听力（Listening）课文
 <html lang={lang}>
 <head>
   <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>{course.title} | Reallyenglish</title><meta name="robots" content="noindex,nofollow"/>
-  <link rel="canonical" href={origin+Astro.url.pathname}/>
+  <MirrorSearchHead locale={lang} title={`${course.title} | Reallyenglish`} name={course.title}
+    description={description} course={{canonical,educationalLevel}}/>
+  <link rel="canonical" href={canonical}/>
   <link rel="alternate" hreflang={entry?.locale || 'en'} href={origin+(entry?.en || path)}/>
   <link rel="alternate" hreflang="zh-cn" href={origin+(entry?.zh || '/zh-cn'+path)}/>
 </head>
 <body class="re-mirror">
   <a class="skip-link" href="#main">{zh?'跳至正文':'Skip to content'}</a>
   <MirrorHeader courseLocale={lang}/>
-  <main id="main" data-course data-catalogue={entry?'true':undefined}>
+  <main id="main" aria-labelledby="course-title" data-course data-catalogue={entry?'true':undefined}>
     {entry ? <>
       <img class="banner" src={'/review-media/'+entry.banner} alt=""/>
       <section>
-        <h1>{entry.title}</h1>
+        <h1 id="course-title">{entry.title}</h1>
         {entry.parts.map(part=>part.kind==='heading' ? <h2>{part.lines[0]}</h2> :
           part.kind==='paragraph' ? <p>{part.lines[0]}</p> :
           <ul>{part.lines.map(line=><li>{line}</li>)}</ul>)}
@@ -38,11 +52,14 @@ const labels=zh?['口语（Speaking）课文示例','听力（Listening）课文
 
     <img class="banner" src="/review-media/starter-banner.png" alt=""/>
     <section>
-      <h1>{course.title}</h1>
-      <h2>{course.overview}</h2>
-      <ul>{course.facts.map((fact:string)=><li>{fact.includes(':') ? <><strong>{fact.slice(0,fact.indexOf(':')+1)}</strong>{fact.slice(fact.indexOf(':')+1)}</> : fact}</li>)}</ul>
-      <h2>{course.features}</h2>
-      <ul>{course.items.map((item:string)=><li>{item}</li>)}</ul>
+      <h1 id="course-title">{course.title}</h1>
+      <h2 id="course-overview">{course.overview}</h2>
+      <ul aria-labelledby="course-overview">{facts.map(fact=>{
+        const split=fact.search(/[:：]/)+1;
+        return <li>{split ? <><strong>{fact.slice(0,split)}</strong>{fact.slice(split)}</> : fact}</li>;
+      })}</ul>
+      <h2 id="course-features">{course.features}</h2>
+      <ul aria-labelledby="course-features">{course.items.map((item:string)=><li>{item}</li>)}</ul>
       <div class="actions">
         {labels.map(label=><button disabled>{label}</button>)}
         <small>{zh?'暂不提供课文示例及下载。':'Samples and downloads are currently unavailable.'}</small>
