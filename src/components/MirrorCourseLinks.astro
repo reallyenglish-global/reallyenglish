@@ -1,0 +1,24 @@
+---
+import {reviewLegacyCourses} from '../lib/legacy-courses';
+import {reviewCatalogue} from '../lib/catalogue';
+import {courseRoutes} from '../lib/course-routes.mjs';
+interface Props {parent:string; zh:boolean}
+const {parent,zh}=Astro.props;
+const path=Astro.url.pathname;
+const pages=reviewLegacyCourses(Astro.request);
+const links=Array.from(pages?.values() ?? [])
+  .filter(page=>page.parent===parent && page.lang===(zh?'zh-cn':'en'))
+  .map(page=>({href:zh?page.zh:page.en,title:page.title}));
+const primary=courseRoutes.find(([key])=>key===parent)?.[zh?3:2];
+const overview=primary && reviewCatalogue(Astro.request)?.pages.get(primary);
+if(primary && overview && pages?.has(path)) links.unshift({href:primary,title:(zh?'返回：':'Back to ')+overview.title});
+---
+{links.length>0 && <nav aria-label={zh?'相关课程':'Related courses'}>
+  {links.map(({href,title})=><a href={href} aria-current={href===path?'page':undefined}>{title}</a>)}
+</nav>}
+<style>
+  nav{display:flex;justify-content:center;background:white;flex-wrap:wrap;padding-inline:20px}
+  nav a{display:grid;place-items:center;max-width:100%;padding:20px 28px;text-align:center;color:#543799;font-weight:bold;text-decoration:none;overflow-wrap:anywhere}
+  nav a:hover,nav a[aria-current]{background:#eee;text-decoration:underline}
+  @media(max-width:760px){nav{flex-direction:column}nav a{padding:14px}}
+</style>

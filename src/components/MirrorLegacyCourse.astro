@@ -1,0 +1,84 @@
+---
+import MirrorHeader from './MirrorHeader.astro';
+import MirrorFooter from './MirrorFooter.astro';
+import MirrorSearchHead from './MirrorSearchHead.astro';
+import MirrorCourseLinks from './MirrorCourseLinks.astro';
+import type {LegacyCourse} from '../lib/legacy-courses';
+import '../styles/reallyenglish-mirror.css';
+interface Props {course:LegacyCourse}
+const {course}=Astro.props;
+const {lang,title,parent}=course;
+const zh=lang==='zh-cn';
+const origin='https://www.reallyenglish.com';
+const canonical=origin+(zh?course.zh:course.en);
+const lead=Array.from(course.paragraphs[0]);
+const description=lead.length>180 ? lead.slice(0,179).join('').trimEnd()+'…' : lead.join('');
+---
+<!doctype html>
+<html lang={lang}>
+<head>
+  <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <MirrorSearchHead locale={lang} title={`${title} | Reallyenglish`} name={title} description={description} course={{canonical}}/>
+  <link rel="canonical" href={canonical}/>
+  <link rel="alternate" hreflang="en" href={origin+course.en}/>
+  <link rel="alternate" hreflang="zh-cn" href={origin+course.zh}/>
+</head>
+<body class="re-mirror">
+  <a class="skip-link" href="#main">{zh?'跳至正文':'Skip to content'}</a>
+  <MirrorHeader courseLocale={lang}/>
+  <main id="main" aria-labelledby="course-title" data-course data-legacy-course class:list={{exam:parent==='ielts',classic:!course.facts.length}}>
+    <div class="banner">
+      <div class="wrap"><div class="panel">
+        <h1 id="course-title">{title}</h1>
+        {course.facts.length>0 && <ul>{course.facts.map(line=><li>{line}</li>)}</ul>}
+      </div></div>
+    </div>
+    {parent!=='practical' && <MirrorCourseLinks parent={parent} zh={zh}/>}
+    <div class="wrap content">
+      <h2>{course.overview}</h2>
+      <ul>{course.details.map(line=><li>{line}</li>)}</ul>
+      {course.note && <small>{course.note}</small>}
+      <h2>{course.features}</h2>
+      <ul>{course.highlights.map(line=><li>{line}</li>)}</ul>
+    </div>
+    <section><div class="wrap content">
+      <h2>{course.about}</h2>
+      {course.paragraphs.map(line=><p>{line}</p>)}
+    </div></section>
+    {parent==='practical' && <MirrorCourseLinks parent={parent} zh={zh}/>}
+    <div class="contact"><a class="trial-button" href={(zh?'/zh-cn':'')+'/contact-reallyenglish'}>{zh?'联系我们':'Contact us'}</a></div>
+  </main>
+  <MirrorFooter>
+    <div class="section-inner footer-meta">
+      <a href={zh?'/zh-cn':'/'}>Reallyenglish</a>
+      <a href="https://www.reallyenglish.com/uk/privacy-policy" hreflang="en">{zh?'隐私政策':'Privacy Policy'}</a>
+    </div>
+  </MirrorFooter>
+</body>
+</html>
+<style>
+  main{background:#f1f1f1;color:#222;font-size:18px;line-height:1.6;overflow-wrap:anywhere}
+  .wrap{width:min(1080px,100% - 40px);margin-inline:auto}
+  .banner{display:grid;align-items:center;min-height:clamp(430px,55vw,760px);padding-block:64px;
+    background:linear-gradient(125deg,#f3efff 55%,#e5ddfa 55% 72%,#d3c6f7 72%)}
+  .panel{width:min(100%,730px);background:#674aba;color:white;padding:32px}
+  h1,h2{line-height:1.22;margin:0;font-weight:700}
+  h1{font-size:clamp(32px,4vw,56px)}
+  h2{font-size:clamp(26px,2.4vw,36px);margin-bottom:20px}
+  h2:not(:first-child){margin-top:32px}
+  ul{list-style:disc;padding-left:1.5em;margin:0}
+  .panel ul{margin-top:20px;border-top:1px solid #ffffff88;padding-top:16px}
+  .exam .banner{min-height:500px;background:linear-gradient(115deg,#146340 60%,#197b44 60% 80%,#237d50 80%)}
+  .exam .panel,.classic .panel{background:none;padding:0;width:auto}
+  .exam .panel ul{list-style:none;border:0;padding:0;font-size:clamp(18px,2vw,26px)}
+  .classic .banner{min-height:0;background:none;padding:clamp(60px,8vw,110px) 0 22px}
+  .classic .panel{color:inherit}
+  .classic .banner + .content{padding-top:0}
+  .content{padding-block:clamp(44px,6vw,90px)}
+  section{background:white}
+  p{margin:1em 0 0;max-width:85ch}
+  small{display:block;margin-top:16px}
+  .contact{text-align:center;padding:48px 20px}
+  .contact .trial-button{background:#197b44;padding:16px 32px;text-transform:uppercase;font-size:12px}
+  @media(max-width:760px){.panel{padding:24px}.banner{padding-block:44px}.exam .banner{min-height:390px}}
+</style>
