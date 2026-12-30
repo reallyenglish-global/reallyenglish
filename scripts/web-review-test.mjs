@@ -252,6 +252,9 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           assert.equal($('h1').text(),prefix?'示例':'Sample');
           const facts=$('main ul[aria-labelledby]').first().find('li').toArray().map(li=>$(li).text());
           assert.deepEqual(facts.slice(1),prefix?['水平级别：初级','课文数量：12']:['Level: A1','Lessons: 12']);
+          assert.equal($('main #course-overview + ul strong').first().text(),prefix?'水平级别：':'Level:');
+          assert.equal($('main button').length,0,'unavailable samples must not look actionable');
+          assert.equal($('main #course-features').closest('.copy').next().find('img').attr('src'),'/review-media/starter-app.png');
           assert.equal($('main p').first().text(),hostile);
           const schema=checkSearch($,path,[...facts.slice(1),hostile].join(' · '));
           assert.equal(schema.educationalLevel,prefix?'初级':'A1');
@@ -279,6 +282,27 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           assert.equal(status,200);
           assert.equal($('html').attr('lang'),path===en?locale:'zh-cn');
           assert.equal($('main li').text(),'<b>demo</b>');
+          const hero=$('main .course-hero');
+          const preview=$('main img[src$="-app-en.webp"]');
+          assert.equal(preview.length,1);
+          assert.equal($('main .trial-button').attr('href'),(path===en?'':'/zh-cn')+'/contact-reallyenglish');
+          if(['cabin','hospitality','practical','toefl','tracker'].includes(key)) {
+            assert.equal(hero.find('h1 + ul').text(),'<b>demo</b>',path);
+          } else if(key==='academic') {
+            assert.equal(hero.find('img[src$="-app-en.webp"]').length,1);
+            const jumps=$('main a[href^="#"]');
+            assert.deepEqual(jumps.toArray().map(a=>$($(a).attr('href')).text()),['Section','Details','More']);
+          } else if(key==='ielts') {
+            assert.equal(hero.find('h1 + p').text(),'Intro');
+            assert.equal($('main .topics li').text(),'<b>demo</b>');
+          } else {
+            assert.equal(hero.length,0);
+          }
+          if(key!=='academic') {
+            const sequence=$('main h2, main img[src$="-app-en.webp"]').toArray().map(el=>$(el).text()||'preview');
+            assert.deepEqual(sequence,['cabin','hospitality','practical'].includes(key)
+              ? ['Section','Details','More','preview'] : ['Section','Details','preview','More'],path);
+          }
           assert.equal($('main h1').text(),(path===zh?'示例 ':'')+key+' '+hostile);
           const excerpt=key==='cabin'?$('main li').text():$('main p').first().text();
           const schema=checkSearch($,path,`${$('main h1').text()} — ${excerpt}`);
@@ -457,7 +481,13 @@ try {
   await writeFile(join(dir,'solutions.json'),JSON.stringify(pages));
   const book={};
   for(const [key] of courseRoutes) {
-    const page={title:key+' '+hostile,draft:'unpublished-sentinel',blocks:[['h2','Section'],['li','<b>demo</b>'],...(key==='cabin'?[]:[['p','Example paragraph']])],banner:`course-${key}-banner-en.webp`,image:`course-${key}-app-en.webp`};
+    const list=['li','<b>demo</b>'];
+    const section=['h2','Section'];
+    const blocks=key==='ielts' ? [['p','Intro'],list,section] :
+      ['cabin','hospitality','practical','toefl','tracker'].includes(key) ? [list,section] : [section,list];
+    if(key!=='cabin') blocks.push(['p','Example paragraph']);
+    blocks.push(['h3','Details'],['h3','More']);
+    const page={title:key+' '+hostile,draft:'unpublished-sentinel',blocks,banner:`course-${key}-banner-en.webp`,image:`course-${key}-app-en.webp`};
     book[key]={en:page,zh:{...page,title:'示例 '+page.title}};
     for(const name of [page.banner,page.image]) await writeFile(join(dir,name),'fixture');
   }
