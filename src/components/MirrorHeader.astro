@@ -29,6 +29,7 @@ const courseIndex=pilot?.page==='courses';
 const enquiryPage=courseIndex?'courses':home?'home':trial?'trial':contactLocale?'contact':null;
 const homePath=enquiryPath(pilot?.locale ?? (chinese?'zh-cn':'en'),'home');
 const published = Astro.slots.has('navigation');
+const standardNav = !published && !pilot;
 const groups = [
  {label:'COURSES',links:['English for Cabin Crew','English for Hospitality','Practical English, New edition','Practical English Starter','TOEFL ITP® Practice tests','Academic English','Business Speaking','IELTS Preparation','Tracker for the TOEIC','Kickoff for the TOEIC','Writing for Business','Need to Read','Wordmine 2']},
  {label:'SOLUTIONS',links:['Blended learning solution','Sector solutions']},
@@ -36,9 +37,11 @@ const groups = [
  {label:'RESOURCES',links:['Case studies','Blog']},
 ];
 ---
-<header class="site-header" data-pilot={pilot?.locale}>
+<header class="site-header" data-standard={standardNav} data-pilot={pilot?.locale}>
  <a class="brand" href={published ? '/' : homePath + suffix} aria-label={pilotText?.home ?? 'Reallyenglish home'}>{(Astro.props.media || reviewMedia(Astro.request)) ? <img src="/review-media/reallyenglish-logo.png" alt="Reallyenglish"/> : <strong>Reallyenglish</strong>}</a>
- <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav"><span aria-hidden="true">☰</span> {pilotText?.menu ?? 'Menu'}</button>
+ <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">
+  {standardNav ? <><span class="menu-bars" aria-hidden="true"></span><span class="sr-only">Menu</span></> : <><span aria-hidden="true">☰</span> {pilotText?.menu ?? 'Menu'}</>}
+ </button>
  <nav id="primary-nav" class="primary-nav" aria-label={pilotText?.nav ?? 'Main navigation'}>
  <slot name="navigation">
  {pilot ? <>
@@ -58,7 +61,11 @@ const groups = [
  </slot>
  </nav>
  { !published && <>
- <details class="language"><summary aria-label={language.language}>{language.short} ▾</summary>
+ <details class="language"><summary aria-label={language.language} title={language.language}>
+   {standardNav ? <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+    <circle cx="10" cy="10" r="8"/><ellipse cx="10" cy="10" rx="3.5" ry="8"/><path d="M2 10h16M4 5h12M4 15h12"/>
+   </svg> : `${language.short} ▾`}
+  </summary>
   <div class="dropdown language-menu">
    <a lang="en" href={target + suffix}>{singleLanguage || courseIndex?'English homepage':'English'}</a>
    <a lang="pt" href="https://www.reallyenglish.com/pt/" rel="noreferrer">{courseIndex?'Português — página inicial ↗':'Português ↗'}</a>
@@ -78,6 +85,38 @@ const groups = [
  @media (min-width:761px) and (max-width:960px){
    [data-pilot] .header-trial{display:none}
    [data-pilot] .language-menu{left:auto;right:0}
+ }
+
+ .site-header[data-standard] {height:76px;background:#f1f1f1;padding-inline:20px;gap:10px}
+ [data-standard] .brand img {width:124px}
+ [data-standard] .header-trial {--re-purple:#6543ae}
+ [data-standard] .language summary {display:grid;place-items:center;width:44px;height:44px;color:#6543ae}
+ [data-standard] .nav-group summary, [data-standard] .contact-link {display:flex;align-items:center;min-height:41px;color:#444}
+ [data-standard] .nav-group summary::after {
+   content:"";border:5px solid transparent;border-bottom:0;border-top-color:currentColor;
+ }
+ [data-standard] .nav-group[open] summary::after {transform:rotate(180deg)}
+ @media (min-width:761px) {
+   [data-standard] .dropdown {top:calc(100% + 16px)}
+   [data-standard] .language-menu {left:auto;right:0}
+ }
+ @media (min-width:1101px) {
+   [data-standard] .nav-group summary, [data-standard] .contact-link {font-size:14px}
+ }
+ @media (max-width:760px) {
+   .site-header[data-standard] {height:70px;gap:12px;padding-right:14px}
+   [data-standard] .menu-toggle {order:1;width:44px;height:44px;padding:6px;background:none;color:#111}
+   [data-standard] .menu-bars {display:block;height:3px;background:currentColor;box-shadow:0 -9px,0 9px}
+   [data-standard] .primary-nav {
+     inset:100% 20px auto;max-height:calc(100svh - 70px);gap:0;padding:0;box-shadow:0 12px 28px #0004;
+   }
+   [data-standard] .primary-nav > * {flex:none;border-top:1px solid #ddd}
+   [data-standard] .nav-group summary, [data-standard] .contact-link {font-size:14px;min-height:45px;padding:0 10px}
+   [data-standard] .nav-group summary::after {
+     content:"+";margin-left:auto;border:0;border-left:1px solid #ddd;text-align:center;width:44px;line-height:45px;font-size:18px;
+   }
+   [data-standard] .nav-group[open] summary::after {content:"−";transform:none}
+   [data-standard] .primary-nav :focus-visible {outline-offset:-3px}
  }
 </style>
 <script>

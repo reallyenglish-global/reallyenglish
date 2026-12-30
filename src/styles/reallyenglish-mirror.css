@@ -9,3 +9,43 @@
 .re-mirror .motion-control{position:absolute;right:16px;bottom:12px;border:1px solid white;border-radius:20px;padding:6px 12px;background:#0009;color:white;cursor:pointer}
 .re-mirror .hero:has(video) .hero-copy{text-shadow:0 1px 5px #0006}
 @media(prefers-reduced-motion:reduce){.re-mirror *{scroll-behavior:auto!important;transition:none!important}}
+
+/* The regular home hero is centred on the viewport band including the header.
+   Use minimum heights so enlarged text can extend it without clipping the action. */
+.re-mirror .mirror-home {--re-purple:#6543ae}
+.re-mirror .mirror-home .hero {
+  --bar:76px;
+  --band:80svh;
+  height:auto;
+  min-height:calc(var(--band) - var(--bar));
+  padding-bottom:var(--bar);
+}
+.re-mirror .mirror-home .hero-copy {width:100%;max-width:1120px;padding:24px 35px}
+.re-mirror .mirror-home .hero h1 {max-width:none;font-size:clamp(40px,4vw,57.6px);line-height:1.4;letter-spacing:-.02em}
+.re-mirror .mirror-home .hero-copy > p {font-size:24px;line-height:1.4;font-weight:700;margin:0 0 70px}
+.re-mirror .mirror-home .hero-video {top:calc(-1 * var(--bar));height:calc(100% + var(--bar));object-position:left top}
+.re-mirror .mirror-home .feature-tile img {display:block;width:60px;height:60px;margin:0 auto 20px}
+.re-mirror .mirror-home .testimonials {min-height:696px;align-items:start}
+.re-mirror .mirror-home .quote-mark {margin-bottom:40px}
+.re-mirror .mirror-home blockquote {max-width:none}
+.re-mirror .mirror-home blockquote > p {font-size:32px;line-height:1.62}
+.re-mirror .mirror-home:lang(zh-cn) .hero {--band:100svh}
+.re-mirror .mirror-home:lang(zh-cn) .hero-copy {padding-inline:20px}
+.re-mirror .mirror-home:lang(zh-cn) .hero h1 {font-size:clamp(36px,3.75vw,54px);font-synthesis:weight;letter-spacing:normal}
+.re-mirror .mirror-home:lang(zh-cn) .hero-copy > p {margin-bottom:170px;font-weight:400}
+@media (max-width:760px) {
+  .re-mirror .mirror-home .hero {--bar:70px;--band:650px}
+  .re-mirror .mirror-home .hero h1 {font-size:32.4px;line-height:1.25}
+  .re-mirror .mirror-home .hero-copy > p {font-size:22px;line-height:1.25;letter-spacing:-.02em}
+  .re-mirror .mirror-home:lang(zh-cn) .hero h1 {font-size:31.55px}
+  .re-mirror .mirror-home:lang(zh-cn) .hero-copy > p {margin-bottom:98px;font-size:24px;text-wrap:balance}
+  .re-mirror .mirror-home .testimonials {padding:50px 0}
+  .re-mirror .mirror-home .testimonials .section-inner {width:calc(100% - 40px)}
+  .re-mirror .mirror-home .testimonial-controls {grid-template-columns:1fr 1fr}
+  .re-mirror .mirror-home #testimonial-slides {grid-area:1 / 1 / 2 / -1}
+  .re-mirror .mirror-home blockquote > p {font-size:21px}
+  .re-mirror .mirror-home .feature-row {grid-template-columns:1fr}
+  .re-mirror .mirror-home .track-grid img {grid-row:1;max-width:100%}
+  .re-mirror .mirror-home .app-grid > div {grid-row:auto}
+  .re-mirror .mirror-home .app-devices {grid-row:1}
+}

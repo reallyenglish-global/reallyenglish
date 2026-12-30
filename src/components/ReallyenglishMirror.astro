@@ -23,7 +23,7 @@ import MirrorTestimonials from './MirrorTestimonials.astro';
 <body class="re-mirror">
  <a class="skip-link" href="#main">{zh?'跳至正文':'Skip to content'}</a>
  <MirrorHeader media={!!pack}/>
- <main id="main">
+ <main id="main" class="mirror-home">
   <section class="hero" aria-labelledby="hero-title">
    {pack && <>
     <img class="hero-video" src="/review-media/hero-poster.jpg" alt=""/>

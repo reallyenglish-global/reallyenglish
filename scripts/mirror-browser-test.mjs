@@ -34,6 +34,25 @@ try{
      await page.locator(`.language a[lang="${lang}"]`).click();
      assert.equal(await page.locator('html').getAttribute('lang'),lang);
      assert.equal(new URL(page.url()).search,'?mirror-preview=1');
+     // Compare geometry rather than pixels: this fixture deliberately has no private media.
+     const layout=await page.evaluate(()=>{
+       const box=selector=>document.querySelector(selector).getBoundingClientRect();
+       const header=box('.site-header'),hero=box('.hero'),title=box('.hero h1'),cta=box('.hero .trial-button');
+       const nav=innerWidth<=760?'.menu-toggle':'.nav-group summary';
+       return {header:header.height, bottom:hero.bottom, titleWidth:title.width, titleTop:title.top,
+         contained:title.top>=header.bottom && cta.bottom<=hero.bottom && cta.top>title.bottom,
+         target:box(nav).height, language:box('.language summary').height,
+         columns:getComputedStyle(document.querySelector('.feature-row')).gridTemplateColumns.split(' ').length};
+     });
+     const phone=width===390, chinese=lang==='zh-cn';
+     assert.equal(layout.header,phone?70:76,'navigation bar height');
+     assert.ok(layout.target>=40 && layout.language>=40,'navigation hit areas');
+     assert.equal(layout.bottom,chinese?900:phone?650:720,'hero boundary including header');
+     assert.ok(layout.contained,'title and CTA fit inside hero');
+     assert.equal(layout.titleWidth,chinese?(phone?350:1080):(phone?320:1050));
+     const titleTop=chinese?(phone?308:284):(phone?143:203);
+     assert.ok(Math.abs(layout.titleTop-titleTop)<18,`heading position ${lang} ${width}: ${layout.titleTop}`);
+     assert.equal(layout.columns,phone?1:4,'feature grid');
      assert.equal(await page.locator('a[href="#review-only"]').count(),0);
      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    }
