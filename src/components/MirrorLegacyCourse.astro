@@ -1,4 +1,5 @@
 ---
+import MirrorMaterial from './MirrorMaterial.astro';
 import MirrorDemos from './MirrorDemos.astro';
 import MirrorHeader from './MirrorHeader.astro';
 import MirrorFooter from './MirrorFooter.astro';
@@ -35,6 +36,7 @@ const description=lead.length>180 ? lead.slice(0,179).join('').trimEnd()+'…' :
       </div></div>
     </div>
     <MirrorDemos/>
+    <MirrorMaterial/>
     {parent!=='practical' && <MirrorCourseLinks parent={parent} zh={zh}/>}
     <div class="wrap content">
       <h2>{course.overview}</h2>

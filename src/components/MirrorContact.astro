@@ -1,4 +1,5 @@
 ---
+import OfficialContact from './OfficialContact.astro';
 import ReviewLearnerHelp from './ReviewLearnerHelp.astro';
 import ReviewContact from './ReviewContact.astro';
 import {syntheticContact,reviewSuffix} from '../lib/review';
@@ -18,7 +19,6 @@ const intents = Astro.url.searchParams.getAll('intent');
 const trial = synthetic && intents.length === 1 && intents[0] === 'trial';
 const en = '/contact-reallyenglish';
 const zh = '/zh-cn' + en;
-const origin = 'https://www.reallyenglish.com';
 ---
 <!doctype html>
 <html lang={lang}>
@@ -26,13 +26,10 @@ const origin = 'https://www.reallyenglish.com';
   <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
   {synthetic && <meta name="referrer" content="no-referrer"/>}
   <MirrorEnquiryHead locale={lang} page="contact"/>
-  {suffix && <link rel="canonical" href={origin + Astro.url.pathname}/>}
-  {paired && <><link rel="alternate" hreflang="en" href={origin + en}/>
-  <link rel="alternate" hreflang="zh-cn" href={origin + zh}/></>}
 </head>
 <body class="re-mirror">
   <a class="skip-link" href="#main">{copy.skip}</a>
-  <MirrorHeader contactLocale={lang} trialIntent={synthetic ? trial : undefined} excludeAnalytics={synthetic}/>
+  <MirrorHeader contactLocale={lang} trialIntent={synthetic ? trial : undefined} excludeAnalytics/>
   <main id="main" class={styles.enquiry}>
     {paired && <p class="intro">{chinese ? '英语学习数字内容与平台解决方案' : 'Digital content and platform solutions for English language learning'}</p>}
     <section aria-labelledby="contact-title">
@@ -43,6 +40,7 @@ const origin = 'https://www.reallyenglish.com';
           {chinese ? 'English' : '简体中文'}
         </a>}
       </div>
+      <OfficialContact locale={lang}/>
       {synthetic ? <>
         <ReviewLearnerHelp chinese={chinese}/>
         <ReviewContact chinese={chinese} trial={trial}/>

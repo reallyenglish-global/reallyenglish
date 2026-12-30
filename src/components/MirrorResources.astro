@@ -1,4 +1,5 @@
 ---
+import MirrorMaterial from './MirrorMaterial.astro';
 import MirrorDemos from './MirrorDemos.astro';
 import MirrorHeader from './MirrorHeader.astro';
 import MirrorSearchHead from './MirrorSearchHead.astro';
@@ -111,6 +112,7 @@ const readingTime=(post:typeof list[number])=>{
         {story && <a href={index}>← {title}</a>}
       </aside>}
     </div>
+    <MirrorMaterial/>
     <div class="end"><a class="trial-button contact" href={(cn?'/zh-cn':'')+'/contact-reallyenglish'}>{cn?'联系我们':'Contact us'}</a></div>
   </main>
   <MirrorFooter/>

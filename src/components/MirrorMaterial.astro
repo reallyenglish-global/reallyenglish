@@ -1,0 +1,26 @@
+---
+import {isWebReview} from '../lib/review';
+import {materialByPath} from '../lib/course-materials.mjs';
+
+const path = Astro.url.pathname.replace(/\/$/, '');
+const file = isWebReview(Astro.request.headers.get('host') || '') ? materialByPath.get(path) : undefined;
+const zh = path.startsWith('/zh-cn');
+const pdf = file?.endsWith('.pdf');
+const format = pdf ? 'PDF' : file?.endsWith('.mov') ? 'MOV' : 'MP4';
+const label = pdf ? (zh ? '下载课程介绍' : 'Download course summary') : (zh ? '观看介绍视频' : 'Watch video');
+---
+{file && <div class="material-link">
+  <a href={'https://www.reallyenglish.com/hubfs/' + file} data-material={pdf ? 'pdf' : 'video'}
+    target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">
+    {label} ({format}) <span aria-hidden="true">↗</span>
+    <span class="tab-note">{zh ? '在新标签页打开' : 'Opens in a new tab'}</span>
+  </a>
+</div>}
+<style>
+  .material-link {padding: 1.5rem 1rem; text-align: center; background: #f1f8f5}
+  .material-link a {display: inline-block; padding: .75rem 1.25rem; border: 2px solid currentColor;
+    border-radius: 2rem; color: #125946; background: white; font-size: 1rem; font-weight: 600; line-height: 1.5; text-decoration: none}
+  .material-link a:hover {text-decoration: underline}
+  .material-link a:focus-visible {outline: 3px solid #623bb1; outline-offset: 4px}
+  .tab-note {display: block; font-size: .8rem; font-weight: normal}
+</style>

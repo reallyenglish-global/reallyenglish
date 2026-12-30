@@ -83,10 +83,10 @@ for (const flags of [{}, { RE_REVIEW_CONTACT: '1' }]) {
     for (const path of Object.values(paths)) {
       const $ = load((await request(path)).body);
       assert.equal($('#review-contact').length, 0);
-      assert.equal($('[data-review-analytics]').length, 1);
+      assert.equal($('[data-review-analytics]').length, 0);
       const trial = load((await request(trialPath(path))).body);
       assert.equal(trial('main .trial-button').attr('href'), path);
-      assert.equal(trial('[data-review-analytics]').length, 1);
+      assert.equal(trial('[data-review-analytics]').length, 0);
       for (const page of [trial, load((await request(path + intent)).body)]) {
         assert.equal(page('#review-contact, a[href*="intent="], main a[href^="https://learning.re/"]').length, 0);
       }
@@ -99,14 +99,21 @@ await serve(synthetic, async request => {
     assert.equal(status, 200);
     const $ = load(body);
     assert.equal($('#review-contact').length, 1, path);
+    assert.match($('#review-title').text(), path === paths.en ? /test/i : /测试/);
+    assert.equal($('#review-send').text(), path === paths.en ? 'Submit test topic' : '提交测试主题');
     assert.equal($('#review-contact [name], form, [data-review-analytics]').length, 0);
     assert.ok(!body.includes(id) && !body.includes('MirrorAnalytics.astro'));
     assert.equal($('#review-contact :is(input, textarea, select):not([autocomplete="off"])').length, 0);
     assert.equal($('#review-send:disabled').length, 1);
     const trial = load((await request(trialPath(path))).body);
     assert.equal(trial('main .trial-button').attr('href'), path + intent);
+    assert.match(trial('main .trial-button').text(), path === paths.en ? /test/i : /测试/);
     assert.match(trial('main').text(), path === paths.en ? /school or employer/ : /学校或雇主/);
     for (const page of [$, trial]) {
+      const official = page('main a[data-official-contact]');
+      assert.equal(official.attr('href'), 'https://www.reallyenglish.com' + path);
+      assert.equal(official.attr('referrerpolicy'), 'no-referrer');
+      assert.equal(official.closest('[role=form]').length, 0);
       assert.equal(page('meta[name=robots]').attr('content'), 'noindex,nofollow');
       assert.equal(page('[data-review-analytics]').length, 0);
       for (const href of help) {
@@ -121,7 +128,7 @@ await serve(synthetic, async request => {
     const path = prefix + paths.en;
     const trial = load((await request(trialPath(path))).body);
     assert.equal(trial('main .trial-button').attr('href'), path);
-    assert.equal(trial('[data-review-analytics]').length, 1);
+    assert.equal(trial('[data-review-analytics]').length, 0);
     assert.equal(load((await request(path + intent)).body)('#review-contact').length, 0);
   }
   assert.equal(load((await request('/')).body)('[data-review-analytics]').length, 1);
@@ -214,7 +221,7 @@ async function trialFlow(page, locale, path, posts) {
   await checkSelection('trial');
   await fits();
   await inline.focus();
-  for (const href of help) {
+  for (const href of ['https://www.reallyenglish.com' + path, ...help]) {
     await page.keyboard.press('Tab');
     const focused = page.locator('a:focus-visible');
     assert.equal(await focused.getAttribute('href'), href);
@@ -359,7 +366,7 @@ try {
         await page.keyboard.press('Escape');
         assert.equal(await opened.count(), 0);
         assert.equal(await page.locator('#review-fill').count(), 0);
-        assert.equal(await send.innerText(), zh ? '提交' : 'Submit');
+        assert.equal(await send.innerText(), zh ? '提交测试主题' : 'Submit test topic');
         assert.doesNotMatch(await page.locator('#review-contact').innerText(), /示例|样例|\b(?:demo|sample|example)\b/i);
         assert.match(await page.locator('#review-notice').innerText(), zh ? /不会上传/ : /stay on this page/);
         assert.equal(await consent.isChecked(), false);

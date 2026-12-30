@@ -4,6 +4,7 @@ import type {reviewPolicy} from '../lib/policies';
 interface Props {policy:Exclude<ReturnType<typeof reviewPolicy>,Response|undefined>}
 const {title,path,lang,body,alternates}=Astro.props.policy;
 const origin='https://www.reallyenglish.com';
+const region=lang==='zh-cn'?'zh-CN':path.startsWith('/uk/')?'UK':'EN';
 Astro.response.headers.set('Cache-Control','no-store');
 Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
 Astro.response.headers.set('Referrer-Policy','no-referrer');
@@ -16,6 +17,7 @@ Astro.response.headers.set('Referrer-Policy','no-referrer');
   <meta name="robots" content="noindex,nofollow"/>
   <title>{title}</title>
   <!-- Preserve the original document identity without scripts or legal summaries. -->
+  <meta name="description" content={`${title} | ReallyEnglish (${region})`}/>
   <meta itemprop="name" content={title}/>
   <meta itemprop="inLanguage" content={lang}/>
   <link itemprop="url" href={origin+path}/>

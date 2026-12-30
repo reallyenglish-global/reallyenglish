@@ -10,7 +10,7 @@ import {load} from 'cheerio';
 const host='web.reallyenglish.com';
 const dir=mkdtempSync(join(tmpdir(),'policy-test-'));
 const paths=['/demo-terms-of-use-','/zh-cn/demo-terms-of-use-','/terms-of-use','/zh-cn/terms-of-use','/uk/eula','/zh-cn/eula','/cookie-policy','/uk/privacy-policy','/uk/platform-privacy-policy','/zh-cn/privacy'];
-const pack=Object.fromEntries(paths.map(path=>[path,{title:'Fixture',body:[['h2',{},['Example']],['p',{},['A <script> ',['a',{href:'/uk/eula?x=1&y=2',target:'_blank',rel:'noopener noreferrer'},['link']],' 2040']],['ol',{start:'7'},[['li',{},['seven']]]],['table',{},[['tbody',{},[['tr',{},[['td',{rowspan:'2'},['cell']]]]]]]]]}]));
+const pack=Object.fromEntries(paths.map(path=>[path,{title:`Fixture "${path}" & <script>`,body:[['h2',{},['Example']],['p',{},['A <script> ',['a',{href:'/uk/eula?x=1&y=2',target:'_blank',rel:'noopener noreferrer'},['link']],' 2040']],['ol',{start:'7'},[['li',{},['seven']]]],['table',{},[['tbody',{},[['tr',{},[['td',{rowspan:'2'},['cell']]]]]]]]]}]));
 async function check(data,expected,env={}) {
   if(data) writeFileSync(join(dir,'policies.json'),JSON.stringify(data));
   const child=spawn(process.execPath,['dist/server/entry.mjs'],{env:{HOST:'127.0.0.1',PORT:'0',BRAND_HOST_MAP:JSON.stringify({[host]:'reallyenglish','localhost':'reallyenglish'}),CMS_CONTENT_MODE:'demo',CRM_MODE:'demo',RE_REVIEW_POLICIES:dir,...env},stdio:['ignore','pipe','inherit']});
@@ -29,7 +29,11 @@ async function check(data,expected,env={}) {
         assert.equal($('link[rel=canonical]').attr('href'),$('head link[itemprop=url]').attr('href'));
         assert.equal($('meta[property="og:title"]').attr('content'),$('title').text());
         assert.equal($('meta[property="og:url"]').attr('content'),$('link[rel=canonical]').attr('href'));
-        assert.equal($('main [itemprop],meta[name=description]').length,0);
+        assert.equal($('main [itemprop]').length,0);
+        const region=path.startsWith('/uk/')?'UK':path.startsWith('/zh-cn/')?'zh-CN':'EN';
+        assert.equal($('head meta[name=description]').length,1,path);
+        assert.equal($('head meta[name=description]').attr('content'),`${data[path].title} | ReallyEnglish (${region})`,path);
+        assert.equal($('title').text(),data[path].title);
         assert.equal($('main p').text(),'A <script> link 2040');assert.equal($('main a').attr('href'),'/uk/eula?x=1&y=2');
         assert.equal($('main a').attr('target'),'_blank');assert.equal($('main a').attr('rel'),'noopener noreferrer');
         assert.equal($('ol').attr('start'),'7');assert.equal($('td').attr('rowspan'),'2');assert.equal($('script,form,iframe').length,0);

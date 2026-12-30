@@ -1,4 +1,5 @@
 ---
+import MirrorMaterial from './MirrorMaterial.astro';
 import MirrorHeader from './MirrorHeader.astro';
 import MirrorPageHead from './MirrorPageHead.astro';
 import MirrorFooter from './MirrorFooter.astro';
@@ -34,6 +35,7 @@ function destination(id:string){
       <h1>{copy.title}</h1>
       {!blend && <p>{copy.intro}</p>}
     </div>
+    <MirrorMaterial/>
     {blend ? <section class="split">
       <p>{copy.intro}</p><img src={image('figure-0-'+lang)} alt={copy.title}/>
     </section> : <section class="lead">

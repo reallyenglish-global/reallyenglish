@@ -1,4 +1,5 @@
 ---
+import OfficialContact from './OfficialContact.astro';
 import ReviewLearnerHelp from './ReviewLearnerHelp.astro';
 import {syntheticContact,reviewSuffix} from '../lib/review';
 const suffix = reviewSuffix(Astro.request.headers.get('host') || '');
@@ -22,13 +23,14 @@ const intro=lang==='zh-cn' ? '英语学习数字内容与平台解决方案' : l
 </head>
 <body class="re-mirror">
   <a class="skip-link" href="#main">{copy.skip}</a>
-  <MirrorHeader excludeAnalytics={synthetic}/>
+  <MirrorHeader excludeAnalytics/>
   <main id="main" class={styles.enquiry}>
     {synthetic ? <div class="trial-options">
       <h1>{chinese ? '机构免费试用' : 'Free trials for organisations'}</h1>
       <p>{chinese ? '学校和企业可申请试用。此预览仅供测试，不会开通试用。' : 'Schools and employers can request a trial. This preview is for testing only and does not grant access.'}</p>
+      <OfficialContact locale={lang}/>
       <a class="trial-button" href={enquiryPath(lang, 'contact') + '?intent=trial'}>
-        {chinese ? '申请机构试用' : 'Request a trial'}
+        {chinese ? '体验测试表单（不会开通试用）' : 'Try the test form (no trial access)'}
       </a>
       <h2>{chinese ? '个人学习者' : 'Individual learners'}</h2>
       <p>{chinese ? '我们不直接向个人提供试用。请咨询您的学校或雇主。' : 'We don’t offer trials directly to individuals. Ask your school or employer about access.'}</p>
@@ -39,6 +41,7 @@ const intro=lang==='zh-cn' ? '英语学习数字内容与平台解决方案' : l
         {intro && <p>{intro}</p>}
         <p>{copy.request}</p>
       </div>
+      <OfficialContact locale={lang}/>
       <p><a class="trial-button" href={enquiryPath(lang,'contact')+suffix}>{copy.contact}</a></p>
     </>}
   </main>

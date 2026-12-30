@@ -81,7 +81,11 @@ await serve({ ...enabled, RE_MIRROR_PREVIEW: '1' }, async get => {
   inactive(await get('/', host, { DNT: '1' }));
   inactive(await get('/', host, { 'Sec-GPC': '1' }));
   const labels = new Set();
-  for (const path of ['/', '/zh-cn', '/ms-my', '/vi-vn', '/individual-org-direct', '/contact-reallyenglish']) {
+  for (const prefix of ['', '/zh-cn', '/ms-my', '/vi-vn']) {
+    inactive(await get(prefix + '/individual-org-direct'));
+    inactive(await get(prefix + '/contact-reallyenglish'));
+  }
+  for (const path of ['/', '/zh-cn', '/ms-my', '/vi-vn']) {
     const response = await get(path);
     assert.equal(response.status, 200);
     const $ = load(response.body);

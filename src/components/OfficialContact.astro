@@ -1,0 +1,32 @@
+---
+import {enquiryPath, type EnquiryLocale} from '../lib/enquiry-locales';
+interface Props { locale: EnquiryLocale }
+const {locale} = Astro.props;
+// The pilot locales do not have contact pages on the official site.
+const destination = locale === 'zh-cn' ? 'zh-cn' : 'en';
+const labels = {
+  en: 'For enquiries and trial requests, contact us on the official ReallyEnglish site',
+  'zh-cn': '如需咨询或申请试用，请前往 ReallyEnglish 官网联系我们',
+  'ms-my': 'Untuk pertanyaan atau permohonan percubaan, hubungi kami di laman rasmi ReallyEnglish (bahasa Inggeris)',
+  'vi-vn': 'Để gửi câu hỏi hoặc yêu cầu dùng thử, hãy liên hệ với chúng tôi trên trang chính thức của ReallyEnglish (tiếng Anh)',
+};
+---
+<div class="official-contact">
+  <a data-official-contact href={'https://www.reallyenglish.com' + enquiryPath(destination, 'contact')}
+    hreflang={destination} referrerpolicy="no-referrer" rel="noreferrer">{labels[locale]}</a>
+</div>
+<style>
+  .official-contact { max-width: 36rem; margin: 1rem auto; }
+  .official-contact a {
+    display: inline-block;
+    padding: .85rem 1rem;
+    border-radius: .5rem;
+    background: white;
+    color: #175538;
+    line-height: 1.45;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: .2em;
+    overflow-wrap: anywhere;
+  }
+</style>

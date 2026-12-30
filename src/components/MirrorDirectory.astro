@@ -3,6 +3,8 @@ import MirrorHeader from './MirrorHeader.astro';
 import MirrorFooter from './MirrorFooter.astro';
 import MirrorEnquiryHead from './MirrorEnquiryHead.astro';
 import {courseRoutes,directoryPaths} from '../lib/course-routes.mjs';
+import {legacyRoutes} from '../lib/legacy-course-routes.mjs';
+import {reviewLegacyCourses} from '../lib/legacy-courses';
 import {enquiryText} from '../lib/enquiry-locales';
 import type {reviewCatalogue} from '../lib/catalogue';
 import type {reviewCourses} from '../lib/review-media';
@@ -18,9 +20,11 @@ const locale=zh?'zh-cn':'en';
 const origin='https://www.reallyenglish.com';
 const canonical=origin+directoryPaths[locale];
 const headline=zh?'课程概览':'Courses Overview';
+const legacy=reviewLegacyCourses(Astro.request);
 const groups=[
-  {id:'general',heading:zh?'通用英语':'General English',keys:['starter','practical']},
-  {id:'academic',heading:zh?'学术英语及考试':'Academic & Testing',keys:['toefl','academic','ielts','tracker','kickoff']},
+  {id:'general',heading:zh?'通用英语':'General English',keys:legacy?['starter','pronunciation','practical']:['starter','practical']},
+  {id:'academic',heading:zh?'学术英语及考试':'Academic & Testing',
+    keys:['toefl','academic',...(legacy?['ieltsListening','ieltsWriting','ieltsSpeaking']:['ielts']),'tracker','kickoff']},
   {id:'professional',heading:zh?'专业英语':'Business and Professional',keys:['hospitality','writing','reading','wordmine','business','cabin']},
 ];
 function excerpt(line:string) {
@@ -32,19 +36,24 @@ function excerpt(line:string) {
   if(complete) return complete[0];
   return (zh?cut:cut.replace(/\s+\S*$/,'')).trimEnd()+'…';
 }
-// Both packs have already passed their complete bilingual checks. Never infer
-// a translated route from its English slug: some pairs are asymmetric.
+// Packs are validated as complete bilingual sets. Some route pairs are asymmetric.
 function lookup(key:string) {
   if(key==='starter') {
     const course=starter.courses[locale];
     return {path:(zh?'/zh-cn':'')+'/practical-english-starter',name:course.title,
       description:excerpt(course.paragraphs[0]),image:'starter-app.png'};
   }
+  const legacyPath=legacyRoutes.find(([id])=>id===key)?.[zh?3:2];
+  if(legacyPath) {
+    const course=legacy!.get(legacyPath)!;
+    return {path:legacyPath,name:course.title,description:excerpt(course.paragraphs[0]),image:null};
+  }
   const path=courseRoutes.find(([id])=>id===key)![zh?3:2];
   const course=catalogue.pages.get(path)!;
   const part=course.parts.find(p=>p.kind==='paragraph') ?? course.parts.find(p=>p.kind==='list') ?? course.parts[0];
   return {path,name:course.title,description:excerpt(part.lines[0]),image:course.image};
 }
+const ieltsOverview=legacy && lookup('ielts');
 const sections=groups.map(group=>({...group,courses:group.keys.map(lookup)}));
 const items=sections.flatMap(section=>section.courses.map(({name,description,path})=>({name,description,url:origin+path})));
 const description=groups.map(group=>group.heading).join(' · ');
@@ -70,13 +79,14 @@ const description=groups.map(group=>group.heading).join(' · ');
     {sections.map(({id,heading,courses})=><section class="section-inner" aria-labelledby={id}>
       <h2 id={id}>{heading}</h2>
       {courses.map(({name,path,description,image})=><article>
-        <img src={'/review-media/'+image} loading="lazy" alt=""/>
+        {image && <img src={'/review-media/'+image} loading="lazy" alt=""/>}
         <div>
           <h3>{name}</h3>
           <p>{description}</p>
           <a href={path}>{zh?'查看更多':'View more'}<span class="sr-only">: {name}</span></a>
         </div>
       </article>)}
+      {id==='academic' && ieltsOverview && <a class="overview" href={ieltsOverview.path}>{ieltsOverview.name}</a>}
     </section>)}
   </main>
   <MirrorFooter/>
@@ -97,6 +107,8 @@ const description=groups.map(group=>group.heading).join(' · ');
   section h2 {padding-bottom:30px;border-bottom:1px solid #ddd;scroll-margin-top:24px}
   section:lang(zh-cn) h2 {font-size:clamp(32.4px,4vw,57.6px);padding-bottom:64px}
   article {display:grid;grid-template-columns:23% minmax(0,1fr);gap:28px;padding:28px 0 50px}
+  article div {grid-column:-2 / -1}
+  .overview {color:#6543ae;font-weight:bold}
   article img {width:100%;aspect-ratio:2;object-fit:contain;display:block}
   article p {font-size:18px;margin:12px 0}
   article a {display:inline-block;padding-block:8px;font-size:clamp(24px,2.5vw,36px);font-weight:bold;color:#6543ae;text-underline-offset:.2em}

@@ -21,6 +21,83 @@ const legacy=Object.fromEntries(legacyRoutes.map(([key])=>[key,Object.fromEntrie
   title:`Legacy ${key} ${lang}`,facts:['First fact'],overview:'Overview',details:['Item'],note:'',
   features:'Features',highlights:[hostile],about:'Background',paragraphs:['Example '+hostile],
 }]))]));
+const brochures = new Set([
+  "/academic-english-course",
+  "/academic-english/readinglistening",
+  "/blended-learning-solutions",
+  "/business-speaking",
+  "/en-gb/practical-english-ne",
+  "/kickoff-for-the-toeic",
+  "/need-to-read",
+  "/practical-english-7-new",
+  "/practical-english-starter",
+  "/pronunciation-practice",
+  "/toefl-itp-practice-tests",
+  "/tracker-for-toeic",
+  "/wordmine-2",
+  "/writing-for-business",
+  "/zh-cn/academic-english-course",
+  "/zh-cn/academic-english/readinglistening",
+  "/zh-cn/blended-learning-solutions",
+  "/zh-cn/business-speaking",
+  "/zh-cn/kickoff-for-the-toeic",
+  "/zh-cn/need-to-read",
+  "/zh-cn/practical-english-7-new",
+  "/zh-cn/practical-english-ne",
+  "/zh-cn/practical-english-starter",
+  "/zh-cn/pronunciation-practice",
+  "/zh-cn/toeful-itp-practice-tests",
+  "/zh-cn/tracker-for-toeic",
+  "/zh-cn/wordmine-2",
+  "/zh-cn/writing-for-business"
+]);
+const films = new Set([
+  "/blog/all",
+  "/blog/key-questions-to-ask-when-choosing-digital-learning-content",
+  "/blog/page/2",
+  "/blog/practical-english-new-edition",
+  "/blog/practical-english-new-edition-0",
+  "/corporate-solutions",
+  "/en-gb/esp/english-for-cabincrew",
+  "/en-gb/esp/english-for-hospitality",
+  "/private-language-schools",
+  "/university-solutions",
+  "/zh-cn",
+  "/zh-cn/corporate-solutions",
+  "/zh-cn/en-gb/esp/english-for-cabincrew",
+  "/zh-cn/esp/english-for-hospitality",
+  "/zh-cn/private-language-schools",
+  "/zh-cn/university-solutions"
+]);
+function checkMaterial($, path, enabled) {
+  const link = $('main a[data-material]');
+  const kind = brochures.has(path) ? 'pdf' : films.has(path) ? 'video' : undefined;
+  assert.equal(link.length, Number(enabled && !!kind), path);
+  if (!link.length) return;
+  assert.equal(link.attr('data-material'),kind);
+  assert.equal(link.attr('target'),'_blank');
+  assert.equal(link.attr('rel'),'noopener noreferrer');
+  assert.equal(link.attr('referrerpolicy'),'no-referrer');
+  const url = new URL(link.attr('href'));
+  assert.equal(url.origin,origin);
+  assert.ok(url.pathname.startsWith('/hubfs/'));
+  assert.equal(url.search + url.hash,'');
+  assert.match(url.pathname,kind==='pdf' ? /\.pdf$/ : /\.(mp4|mov)$/);
+  assert.equal($(`[src="${url.href}"],link[href="${url.href}"]`).length,0);
+  assert.match(link.text(),path.startsWith('/zh-cn') ? /视频|下载/ : /video|Download/);
+}
+function checkHandoff($,locale) {
+  const link=$('main a[data-official-contact]');
+  const zh=locale==='zh-cn';
+  assert.equal(link.length,1,locale);
+  assert.equal(link.attr('href'),origin+(zh?'/zh-cn':'')+'/contact-reallyenglish');
+  assert.equal(link.attr('hreflang'),zh?'zh-cn':'en');
+  assert.equal(link.attr('referrerpolicy'),'no-referrer');
+  assert.equal(link.attr('rel'),'noreferrer');
+  assert.equal(link.closest('form,[role=form]').length,0);
+  if(locale==='ms-my')assert.match(link.text(),/bahasa Inggeris/);
+  if(locale==='vi-vn')assert.match(link.text(),/tiếng Anh/);
+}
 function checkDemos($,path,active) {
   const expected = {
     '/academic-english-course': 'academic-listening academic-reading',
@@ -106,6 +183,7 @@ function checkResource($,path) {
   }
 }
 function checkSearch($,path,description) {
+  const url=origin+(path==='/'?'':path==='/zh-cn'?'/zh-cn/':path);
   const one=selector=>{
     const nodes=$(`head ${selector}`);
     assert.equal(nodes.length,1,`${path}: expected one ${selector}`);
@@ -116,7 +194,7 @@ function checkSearch($,path,description) {
   assert.equal(one('meta[name=robots]').attr('content'),'noindex,nofollow');
   assert.equal(one('meta[name=description]').attr('content'),description);
   const territory=locale==='pt'?{}:{locale:locale==='zh-cn'?'zh_CN':'en_GB'};
-  for(const [property,value] of Object.entries({title,description,type:'website',url:origin+path,site_name:'ReallyEnglish',...territory})) {
+  for(const [property,value] of Object.entries({title,description,type:'website',url,site_name:'ReallyEnglish',...territory})) {
     assert.equal(one(`meta[property="og:${property}"]`).attr('content'),value);
   }
   for(const [name,value] of Object.entries({card:'summary',title,description})) {
@@ -127,7 +205,7 @@ function checkSearch($,path,description) {
   assert.doesNotMatch(raw,/<|unpublished-sentinel|review-media/);
   const schema=JSON.parse(raw);
   assert.equal(schema['@context'],'https://schema.org');
-  assert.equal(schema.url,origin+path);
+  assert.equal(schema.url,url);
   assert.equal(schema.name,$('main h1').text());
   assert.equal(schema.description,description);
   const org={'@type':'Organization','@id':origin+'/#organization',name:'ReallyEnglish',url:origin+'/'};
@@ -207,10 +285,20 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
       for (const [path,title] of Object.entries(routes)) {
         const {status,html}=await get(path);
         const $=load(html);
+        checkMaterial($,path,expected);
         assert.equal($('body.re-mirror').length,Number(expected),path);
         if (!expected) assert.equal(status, mode==='published'?503:path==='/'?200:404);
         if (expected) {
-          assert.equal($('link[rel=canonical]').length,0);
+          // www publishes a bare EN origin but a trailing slash for the ZH home.
+          const slug=path.replace(/^\/zh-cn/,'').replace(/^\/$/,'');
+          const enUrl=origin+slug, zhUrl=origin+'/zh-cn'+(slug || '/');
+          const canonical=path.startsWith('/zh-cn')?zhUrl:enUrl;
+          assert.equal($('head link[rel=canonical]').length,1,path);
+          assert.equal($('head link[rel=canonical]').attr('href'),canonical);
+          assert.deepEqual($('head link[rel=alternate]').toArray().map(el=>[$(el).attr('hreflang'),$(el).attr('href')]),
+            [['en',enUrl],['zh-cn',zhUrl]]);
+          assert.equal($('meta[property="og:url"]').attr('content'),canonical);
+          assert.equal(JSON.parse($('script[type="application/ld+json"]').text()).url,canonical);
           assert.equal(status,200);assert.equal($('h1').text(),title);
           assert.equal($('meta[name=robots]').attr('content'),'noindex,nofollow');
           assert.equal($('form,input,iframe,a[href*="mirror-preview"]').length,0);
@@ -221,10 +309,16 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           assert.equal($('.brand').attr('href'),zh?'/zh-cn':'/');
           assert.equal($('.language a[lang="zh-cn"]').attr('href'),zh?path:path==='/'?'/zh-cn':'/zh-cn'+path);
           assert.equal($('.language a[lang="en"]').attr('href'),zh?path.slice(6)||'/':path);
+          if(zh) {
+            assert.doesNotMatch($('footer').text(),/Company Reg|VAT|London|Portland|\+44|ICP备|有限公司|All rights reserved/i);
+            assert.equal($('.footer-meta a').attr('href'),origin+'/zh-cn/privacy');
+            assert.equal($('.footer-meta a').text(),'隐私政策');
+          } else assert.equal($('.footer-meta a').attr('href'),origin+'/uk/privacy-policy');
           assert.equal($('.footer-sites a[lang]').attr('href'),zh?'/':'/zh-cn');
           if(path==='/' || path==='/zh-cn') checkSearch($,path,$('.hero-copy p').text());
           else {
             assert.equal($('.skip-link[href="#main"]').length,1);
+            checkHandoff($,zh?'zh-cn':'en');
             const main=$('main#main');
             assert.equal(main.find('textarea,select,button,[role=button],[contenteditable]').length,0);
             if(path.endsWith('/contact-reallyenglish')) {
@@ -233,7 +327,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
               assert.equal(main.find('a[href^="mailto:"]').attr('href'),'mailto:partners@reallyenglish.com');
               assert.equal(main.find('a[href^="tel:"]').attr('href'),'tel:+442071830470');
             } else {
-              assert.equal(main.find('a').length,1);
+              assert.equal(main.find('a').length,2);
               assert.equal(main.find('a.trial-button').attr('href'),(zh?'/zh-cn':'')+'/contact-reallyenglish');
             }
           }
@@ -269,8 +363,9 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           assert.equal($('meta[name=robots]').attr('content'),'noindex,nofollow');
           assert.ok($('meta[name=description]').attr('content')?.includes('ReallyEnglish'));
           assert.equal($('meta[property="og:title"]').attr('content'),$('title').text());
-          assert.equal($('link[hreflang],link[rel=canonical],form,input,iframe').length,0);
+          assert.equal($('link[hreflang],link[rel=alternate],link[rel=canonical],meta[property="og:url"],form,input,iframe').length,0,path);
           const schema=JSON.parse($('script[type="application/ld+json"]').text()||'null');
+          assert.equal(schema?.url,undefined,path);
           assert.equal(schema?.['@type'],title===courses?'CollectionPage':title===contact?'ContactPage':'WebPage');
           assert.equal(schema.inLanguage,locale);
           assert.equal(schema.name,$('h1').text());
@@ -286,6 +381,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           assert.equal($('.header-trial').attr('href'),`/${locale}/individual-org-direct`);
           assert.equal($('.contact-link').attr('href'),`/${locale}/contact-reallyenglish`);
           assert.equal($(`nav a[href="${index}"]`).length,1);
+          if(title===contact || title===trial)checkHandoff($,locale);
           const fallback=slug==='/courses'?'':slug;
           assert.equal($('.language a[lang=en]').attr('href'),fallback||'/');
           assert.equal($('.language a[lang=zh-cn]').attr('href'),'/zh-cn'+fallback);
@@ -371,6 +467,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
         const res=await get(path+'?utm_source=test');
         const $=load(res.html);
         assert.equal($('main[data-course]').length,Number(enabled),path);
+        checkMaterial($,path,enabled);
         checkDemos($,path,enabled && enableDemo);
         if(enabled) {
           assert.equal(res.status,200);
@@ -413,6 +510,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           const {status,html}=await get(path+'?mirror-preview=1');
           const $=load(html);
           assert.equal($('main[data-legacy-course]').length,Number(showLegacy),path);
+          checkMaterial($,path,showLegacy);
           checkDemos($,path,showLegacy && enableDemo);
           assert.ok(!(await get(path,'www.reallyenglish.com')).html.includes('data-legacy-course'));
           if(!showLegacy) {
@@ -463,9 +561,29 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
         assert.equal(schema.name,$('main h1').text());
         assert.equal(schema.inLanguage,lang);
         assert.equal(schema.url,origin+path);
-        assert.deepEqual($('main section').toArray().map(n=>$(n).find('article').length),[2,5,6]);
+        const groups=[
+          showLegacy?['starter','pronunciation','practical']:['starter','practical'],
+          ['toefl','academic',...(showLegacy?['ieltsListening','ieltsWriting','ieltsSpeaking']:['ielts']),'tracker','kickoff'],
+          ['hospitality','writing','reading','wordmine','business','cabin'],
+        ];
+        const routes=new Map([...courseRoutes,...legacyRoutes].map(([key,,en,cn])=>[key,zh?cn:en]));
+        routes.set('starter',(zh?'/zh-cn':'')+'/practical-english-starter');
+        assert.deepEqual($('main section h2').toArray().map(n=>$(n).text()),zh?
+          ['通用英语','学术英语及考试','专业英语']:['General English','Academic & Testing','Business and Professional']);
+        assert.deepEqual($('main section').toArray().map(n=>$(n).find('article a').toArray().map(a=>$(a).attr('href'))),
+          groups.map(keys=>keys.map(key=>routes.get(key))));
+        assert.equal($(`main section a[href="${routes.get('ielts')}"]`).length,1);
         const expectedLinks=new Map(courseRoutes.map(([key,,en,cn])=>[zh?cn:en,(zh?'示例 ':'')+key+' '+hostile]));
         expectedLinks.set((zh?'/zh-cn':'')+'/practical-english-starter',zh?'示例':'Sample');
+        if(showLegacy) {
+          expectedLinks.delete(routes.get('ielts'));
+          for(const key of ['pronunciation','ieltsListening','ieltsWriting','ieltsSpeaking']) {
+            expectedLinks.set(routes.get(key),legacy[key][lang].title);
+            const card=$(`main article a[href="${routes.get(key)}"]`).closest('article');
+            assert.equal(card.find('p').text(),legacy[key][lang].paragraphs[0]);
+            assert.equal(card.find('img').length,0);
+          }
+        }
         const visible=$('main article').toArray().map((item,i)=>{
           const link=$(item).find('a');
           assert.equal(link.length,1);
@@ -475,11 +593,11 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           expectedLinks.delete(href);
           const description=$(item).find('p').text();
           if(href.endsWith('/business-speaking')) assert.equal(description,'Example paragraph.');
-          else assert.ok([hostile,'Intro','Example paragraph','<b>demo</b>'].includes(description));
+          else assert.ok([hostile,'Example '+hostile,'Intro','Example paragraph','<b>demo</b>'].includes(description));
           return {'@type':'ListItem',position:i+1,name,description,url:origin+href};
         });
         assert.equal(expectedLinks.size,0);
-        assert.deepEqual(schema.mainEntity,{'@type':'ItemList',numberOfItems:13,itemListElement:visible});
+        assert.deepEqual(schema.mainEntity,{'@type':'ItemList',numberOfItems:showLegacy?16:13,itemListElement:visible});
       }
 
       for(const [key,label,en,zh,locale] of courseRoutes) {
@@ -488,6 +606,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           const {status,html}=await get(path);
           const $=load(html);
           assert.equal($('main[data-catalogue]').length,Number(hasCatalogue),path);
+          checkMaterial($,path,hasCatalogue);
           checkDemos($,path,hasCatalogue && enableDemo);
           if(!hasCatalogue) continue;
           assert.equal(status,200);
@@ -636,6 +755,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           const {status,html}=await get(path+'?utm_source=test');
           const $=load(html);
           assert.equal($('main[data-solution]').length,Number(showSolutions),path);
+          checkMaterial($,path,showSolutions);
           if(!showSolutions) continue;
           assert.equal(status,200);
           assert.equal($('h1').text(),'<b>Solution</b>');
@@ -733,6 +853,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
         const {status,html}=await get(path);
         const $=load(html);
         assert.equal($('main[data-resource]').length,Number(hasResources),path);
+        checkMaterial($,path,hasResources);
         checkDemos($,path,hasResources && enableDemo);
         if(!hasResources) continue;
         checkResource($,path);
