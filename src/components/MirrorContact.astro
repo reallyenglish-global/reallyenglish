@@ -1,5 +1,6 @@
 ---
-import {reviewSuffix} from '../lib/review';
+import ReviewContact from './ReviewContact.astro';
+import {syntheticContact,reviewSuffix} from '../lib/review';
 const suffix = reviewSuffix(Astro.request.headers.get('host') || '');
 import '../styles/reallyenglish-mirror.css';
 import styles from '../styles/mirror-enquiry.module.css';
@@ -11,6 +12,7 @@ const lang:EnquiryLocale=Astro.props.locale ?? (Astro.props.chinese?'zh-cn':'en'
 const chinese=lang==='zh-cn';
 const copy=enquiryText[lang];
 const paired=chinese || lang==='en';
+const synthetic = paired && syntheticContact(Astro.request.headers.get('host') || '');
 const en = '/contact-reallyenglish';
 const zh = '/zh-cn' + en;
 const origin = 'https://www.reallyenglish.com';
@@ -26,7 +28,7 @@ const origin = 'https://www.reallyenglish.com';
 </head>
 <body class="re-mirror">
   <a class="skip-link" href="#main">{copy.skip}</a>
-  <MirrorHeader contactLocale={lang}/>
+  <MirrorHeader contactLocale={lang} excludeAnalytics={synthetic}/>
   <main id="main" class={styles.enquiry}>
     {paired && <p class="intro">{chinese ? '英语学习数字内容与平台解决方案' : 'Digital content and platform solutions for English language learning'}</p>}
     <section aria-labelledby="contact-title">
@@ -34,9 +36,11 @@ const origin = 'https://www.reallyenglish.com';
         <h1 id="contact-title">{copy.contact}</h1>
         {paired && <a lang={chinese ? 'en' : 'zh-cn'} href={(chinese ? en : zh) + suffix}>{chinese ? 'English' : '简体中文'}</a>}
       </div>
+      {synthetic ? <ReviewContact chinese={chinese}/> : <>
       <p>{copy.details}</p>
       <p><a href="mailto:partners@reallyenglish.com">partners@reallyenglish.com</a></p>
       <p><a href="tel:+442071830470">+44 (0) 20 7183 0470</a></p>
+      </>}
     </section>
   </main>
   <MirrorFooter/>

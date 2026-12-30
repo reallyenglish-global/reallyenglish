@@ -39,7 +39,7 @@ const homePath=portuguese?'/pt/':enquiryPath(pilot?.locale ?? (chinese?'zh-cn':'
 const published = Astro.slots.has('navigation');
 const standardNav = !published && !pilot;
 const testId = process.env.RE_REVIEW_GA4_TEST_ID;
-const analytics = !published && isWebReview(Astro.request.headers.get('host') || '')
+const analytics = !Astro.props.excludeAnalytics && !published && isWebReview(Astro.request.headers.get('host') || '')
   && process.env.RE_REVIEW_GA4 === '1' && testId && /^G-[A-Z0-9]{10}$/.test(testId)
   && !Astro.url.search && Astro.request.headers.get('Sec-GPC') !== '1'
   && Astro.request.headers.get('DNT') !== '1';

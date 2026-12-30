@@ -55,6 +55,13 @@ jobs:
         timeout-minutes: 3
         env:
           MIRROR_PLAYWRIGHT_MODULE: '@playwright/test'
+      - name: Check synthetic contact UI and delivery contract offline
+        run: |
+          node --test tests/review-contact-bridge.test.mjs
+          npm run test:review-contact
+        timeout-minutes: 3
+        env:
+          MIRROR_PLAYWRIGHT_MODULE: '@playwright/test'
       - name: Generate disposable secrets
         run: |
           node --input-type=module <<'JS'
