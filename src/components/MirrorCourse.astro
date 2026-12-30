@@ -4,6 +4,7 @@ import MirrorHeader from './MirrorHeader.astro';
 import MirrorFooter from './MirrorFooter.astro';
 import '../styles/reallyenglish-mirror.css';
 import type {Entry} from '../lib/catalogue';
+import {courseRoutes} from '../lib/course-routes.mjs';
 const {course,lang}=Astro.props;
 const entry:Entry|undefined=Astro.props.catalogue?course:undefined;
 const zh=lang==='zh-cn';
@@ -21,8 +22,40 @@ const summary=entry
   : [level,lessons,course.paragraphs[0]].filter(Boolean).join(' · ');
 const text=Array.from(summary.replace(/\s+/g,' ').trim());
 const description=text.length>180?text.slice(0,179).join('').trimEnd()+'…':text.join('');
-const labels=zh?['口语（Speaking）课文示例','听力（Listening）课文示例','下载混合式教材样本']:
-  ['View a demo speaking lesson','View a demo listening lesson','View sample blended material'];
+// Resolve layout from the route pair, not translated text or a pack-supplied URL.
+const key=entry ? courseRoutes.find(([, ,en])=>en===entry.en)?.[0] : 'starter';
+const esp=key==='hospitality' || key==='cabin';
+const exam=key==='toefl' || key==='tracker';
+const academic=key==='academic';
+const ielts=key==='ielts';
+const practical=key==='practical';
+const hero=esp || exam || practical || academic || ielts;
+const banner=entry?.banner ?? 'starter-banner.png';
+const preview=entry?.image ?? 'starter-app.png';
+const previewAlt=entry ? entry.title+(zh?' · 课程示例':' · Course preview') :
+  (zh?'手机上的口语练习步骤':'Speaking exercise sequence in the mobile app');
+
+// Work on a copy: entries are shared across requests. Only lift matching lead
+// blocks; a shorter or differently structured pack must still render all copy.
+const parts:Entry['parts']=entry ? [...entry.parts] : [
+  {kind:'heading',lines:[course.overview]}, {kind:'list',lines:facts},
+  {kind:'heading',lines:[course.features]}, {kind:'list',lines:course.items},
+  {kind:'heading',lines:[course.about]},
+  ...course.paragraphs.map((line:string)=>({kind:'paragraph' as const,lines:[line]})),
+];
+const highlights=(esp || exam || practical) && parts[0]?.kind==='list' ? parts.shift() : undefined;
+const intro=ielts && parts[0]?.kind==='paragraph' ? parts.shift() : undefined;
+const topics=ielts && parts[0]?.kind==='list' ? parts.shift() : undefined;
+const headings=parts.filter(part=>part.kind==='heading');
+const headingId=(index:number)=>!entry && index<2 ? ['course-overview','course-features'][index] : `course-section-${index}`;
+// The Chinese exam layouts repeat the title before the overview. Practical
+// has an additional technology section. ESP previews follow the final list.
+const splitAfter=exam && zh && headings.length>3 ? 3 : 2;
+const breaks=academic ? [] : practical ? [1,3] : [splitAfter];
+const starts=[0,...breaks.map(index=>parts.indexOf(headings[index])).filter(index=>index>0)];
+const sections=starts.map((start,i)=>parts.slice(start,starts[i+1]));
+const previewAfter=esp ? sections.length-1 : practical ? Math.min(1,sections.length-1) : 0;
+const factLabel=(line:string)=>line.search(/[:：]/)+1;
 ---
 <!doctype html>
 <html lang={lang}>
@@ -37,58 +70,119 @@ const labels=zh?['口语（Speaking）课文示例','听力（Listening）课文
 <body class="re-mirror">
   <a class="skip-link" href="#main">{zh?'跳至正文':'Skip to content'}</a>
   <MirrorHeader courseLocale={lang}/>
-  <main id="main" aria-labelledby="course-title" data-course data-catalogue={entry?'true':undefined}>
-    {entry ? <>
-      <img class="banner" src={'/review-media/'+entry.banner} alt=""/>
-      <section>
-        <h1 id="course-title">{entry.title}</h1>
-        {entry.parts.map(part=>part.kind==='heading' ? <h2>{part.lines[0]}</h2> :
-          part.kind==='paragraph' ? <p>{part.lines[0]}</p> :
-          <ul>{part.lines.map(line=><li>{line}</li>)}</ul>)}
-        <img class="example" loading="lazy" src={'/review-media/'+entry.image} alt={entry.title+(zh?' · 课程示例':' · Course preview')}/>
-        <a class="trial-button" href={(zh?'/zh-cn':'')+'/contact-reallyenglish'}>{zh?'联系我们':'Contact us'}</a>
-      </section>
-    </> : <>
-
-    <img class="banner" src="/review-media/starter-banner.png" alt=""/>
-    <section>
-      <h1 id="course-title">{course.title}</h1>
-      <h2 id="course-overview">{course.overview}</h2>
-      <ul aria-labelledby="course-overview">{facts.map(fact=>{
-        const split=fact.search(/[:：]/)+1;
-        return <li>{split ? <><strong>{fact.slice(0,split)}</strong>{fact.slice(split)}</> : fact}</li>;
-      })}</ul>
-      <h2 id="course-features">{course.features}</h2>
-      <ul aria-labelledby="course-features">{course.items.map((item:string)=><li>{item}</li>)}</ul>
-      <div class="actions">
-        {labels.map(label=><button disabled>{label}</button>)}
-        <small>{zh?'暂不提供课文示例及下载。':'Samples and downloads are currently unavailable.'}</small>
+  <main id="main" aria-labelledby="course-title" data-course data-catalogue={entry?'true':undefined}
+    class:list={[key,{esp,exam,classic:!hero}]}>
+    {hero ? <div class="course-hero">
+      <img class="backdrop" src={'/review-media/'+banner} alt=""/>
+      <div class="wrap">
+        <div class="panel">
+          {academic && <img class="badge" src={'/review-media/'+preview} alt=""/>}
+          <h1 id="course-title">{course.title}</h1>
+          {highlights && <ul>{highlights.lines.map(line=>{
+            const split=factLabel(line);
+            return <li>{split ? <><strong>{line.slice(0,split)}</strong>{line.slice(split)}</> : line}</li>;
+          })}</ul>}
+          {intro && <p>{intro.lines[0]}</p>}
+        </div>
       </div>
-    </section>
-    <img class="lesson" src="/review-media/starter-app.png" alt={zh?'手机上的口语练习步骤':'Speaking exercise sequence in the mobile app'}/>
-    <section>
-      <h2>{course.about}</h2>
-      {course.paragraphs.map((p:string)=><p>{p}</p>)}
+    </div> : <img class="banner" src={'/review-media/'+banner} alt=""/>}
+    {academic && headings.length>0 && <div class="topics">
+      <div class="wrap">{headings.map((heading,i)=><a href={'#'+headingId(i)}>{heading.lines[0]}</a>)}</div>
+    </div>}
+    {topics && <div class="topics"><ul class="wrap">{topics.lines.map(line=><li>{line}</li>)}</ul></div>}
+    {sections.map((section,i)=><>
+      <div class="copy"><div class="wrap">
+        {!hero && i===0 && <h1 id="course-title">{course.title}</h1>}
+        {section.map((part,j)=>{
+          if(part.kind==='heading') return <h2 id={headingId(headings.indexOf(part))}>{part.lines[0]}</h2>;
+          if(part.kind==='paragraph') return <p class:list={{note:part.lines[0].startsWith('*')}}>{part.lines[0]}</p>;
+          const previous=section[j-1];
+          return <ul aria-labelledby={previous?.kind==='heading'?headingId(headings.indexOf(previous)):undefined}>
+            {part.lines.map(line=>{
+              const split=!hero && previous===headings[0] ? factLabel(line) : 0;
+              return <li>{split ? <><strong>{line.slice(0,split)}</strong>{line.slice(split)}</> : line}</li>;
+            })}
+          </ul>;
+        })}
+        {!entry && i===0 && <small>{zh?'暂不提供课文示例及下载。':'Samples and downloads are currently unavailable.'}</small>}
+      </div></div>
+      {!academic && i===previewAfter && <div class="preview">
+        <img loading="lazy" src={'/review-media/'+preview} alt={previewAlt}/>
+      </div>}
+    </>)}
+    <div class="contact">
       <a class="trial-button" href={(zh?'/zh-cn':'')+'/contact-reallyenglish'}>{zh?'联系我们':'Contact us'}</a>
-    </section>
-    </>}
+    </div>
   </main>
   <MirrorFooter/>
 </body>
 </html>
 <style>
-  main{background:#f1f1f1;color:#222;line-height:1.65;overflow-wrap:anywhere}
-  .banner{height:clamp(250px,21.5vw,380px);width:100%;display:block;object-fit:cover}
-  section{width:min(1080px,90%);margin:auto;padding:clamp(32px,7vw,100px) 0}
-  main h1{font-size:clamp(32px,3.5vw,50px);line-height:1.25;margin:0 0 18px}
-  main h2{font-size:clamp(24px,2.2vw,32px);margin:0 0 20px}
-  main h1,main h2{font-weight:700}
-  section p{margin:0 0 1em}
-  ul{margin:0 0 48px;padding-left:2em;list-style:disc}
-  li{margin-bottom:.25em}
-  .actions{display:grid;justify-items:center;gap:28px;margin-top:70px;text-align:center}
-  .actions button{font-size:12px;font-weight:700;line-height:1.5;letter-spacing:1px;text-transform:uppercase;border:none;background:#268851;color:white;padding:16px 28px;border-radius:32px;cursor:not-allowed}
-  .example{display:block;max-width:100%;max-height:540px;margin:3rem auto;object-fit:contain}
-  .lesson{width:100%;display:block;background:white}
-  @media(max-width:760px){.banner{height:270px;object-position:left center}section{font-size:17px}.actions{gap:22px}}
+  main[data-course]{--space:100px;--title:54px;background:#f1f1f1;color:#222;font-size:18px;line-height:1.6;overflow-wrap:anywhere}
+  .wrap{width:min(1080px,100% - 40px);margin-inline:auto}
+  img{display:block;width:100%}
+  main[data-course]{--header-height:76px}
+  .banner{height:calc(clamp(337px, 21.6vw + 72px, 452px) - var(--header-height));object-fit:cover}
+  h1,h2{font-weight:700;line-height:1.4;margin:0 0 10px}
+  h1,.esp h2:first-child,.exam .course-hero + .copy h2:first-child,.topics + .copy h2:first-child{font-size:var(--title)}
+  h2{font-size:36px;scroll-margin-top:24px}
+  p{margin:0 0 10px}
+  .note{font-size:14px}
+  ul{list-style:disc;padding-left:40px;margin:18px 0}
+  strong:lang(en){font:inherit;font-family:Georgia,'Times New Roman',serif}
+  .copy{padding-top:var(--space)}
+  .copy:has(+ .preview),.copy:has(+ .copy){padding-bottom:var(--space)}
+  .classic .copy:has(+ .preview){padding-bottom:calc(var(--space) + 80px)}
+  .classic ul + h2{margin-top:48px}
+  .classic small{display:block;text-align:center;margin:48px 0 0}
+  .preview{background:white}
+  .preview img{height:auto;margin:auto}
+  .classic .preview img{max-width:1080px}
+  .starter .preview img,.exam .preview img,.practical .preview img{max-width:1340px}
+  .starter:lang(zh) .preview{padding-block:100px}
+  .esp .preview{padding-block:28px}
+  .business .preview,.kickoff .preview{padding-block:50px}
+  .business .preview img,.kickoff .preview img{max-width:1024px}
+  .contact{text-align:center;padding:30px 20px var(--space)}
+  main .contact .trial-button{background:#197b44;padding:16px 32px;text-transform:uppercase;font-size:12px}
+  main .contact .trial-button:hover{background:#115e34}
+
+  .course-hero{position:relative;display:grid;align-items:center;min-height:calc(100svh - var(--header-height));padding:36px 0 calc(36px + var(--header-height))}
+  .backdrop{position:absolute;inset:0;height:100%;object-fit:cover}
+  .panel{position:relative;width:min(648px,100%);padding:27px;background:#7f60d8;color:white}
+  .panel h1{padding-bottom:10px;border-bottom:1px solid #ffffff70;font-size:clamp(32px,4vw,58px)}
+  .cabin .panel h1{font-size:var(--title)}
+  .exam .panel{width:min(756px,100%)}
+  .tracker:lang(en) .panel{width:min(864px,100%)}
+  .toefl .panel h1{text-wrap:balance}
+  .toefl:lang(zh) .panel h1{max-width:5em}
+  .practical .panel h1{font-size:36px}
+  .practical .panel li:nth-child(4){margin-top:3em}
+  .esp .course-hero + .copy,.practical .course-hero + .copy{background:#fafafa}
+  .esp .contact{padding-top:var(--space)}
+
+  .badge{width:min(315px,100%);margin-block:20px 36px}
+  .academic .panel h1{border-top:1px solid #ffffff70;border-bottom:none;padding-block:10px;font-size:26px;font-weight:400}
+  .academic .copy{padding-top:50px}
+  .academic .copy h2:not(:first-child){margin-top:52px;padding-top:45px;border-top:1px solid #ccc;color:#6445ae}
+  main.ielts{background:#eae5fb}
+  .ielts .course-hero{min-height:calc(64svh - var(--header-height))}
+  .ielts .panel{margin-left:15px;width:min(834px,100% - 30px)}
+  .topics{background:white;color:#60449f}
+  .topics .wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));list-style:none;padding:0;margin-block:0;text-align:center}
+  .topics a,.topics li{padding:20px 6px}
+  .topics a:hover,.topics a:focus-visible{background:#e6e6e6}
+  @media(max-width:760px){
+    main[data-course]{--space:30px;--title:32px;--header-height:70px}
+    .banner{height:calc(341px - var(--header-height));object-position:left center}
+    h1,h2{line-height:1.23}
+    h2{font-size:28px}
+    .ielts .course-hero{min-height:calc(60svh - var(--header-height));padding-block:20px calc(20px + var(--header-height))}
+    .topics .wrap{grid-template-columns:1fr;padding-block:22px}
+    .topics a,.topics li{padding-block:14.5px}
+    .practical .panel h1{font-size:28px}
+    .academic .copy{padding-top:var(--space)}
+    .writing .preview,.reading .preview,.wordmine .preview,.ielts .preview{padding-block:16px}
+    .classic small{margin-top:30px}
+  }
 </style>
