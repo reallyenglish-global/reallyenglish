@@ -365,10 +365,75 @@ async function exercise(browser, get, on) {
   }
 }
 
+const aliases = [
+  ['https://www.reallyenglish.cn', 'GTM-KF6WF86M'],
+  ['https://www.reallyenglish.com.cn', 'GTM-WLVS5JN8'],
+];
+for (const [site, container] of aliases) {
+  await serve({ RE_CN_GTM: '1' }, async get => {
+    assert.equal(load((await get('/zh-cn')).body)(panel).attr('data-review-analytics'), 'cn-gtm', site);
+    inactive(await get('/zh-cn?q=private'));
+    inactive(await get('/zh-cn/contact-reallyenglish'));
+    inactive(await get('/zh-cn', host, { 'Sec-GPC': '1' }));
+    inactive(await get('/zh-cn', 'localhost'));
+  });
+}
+await serve({ RE_CN_GTM: 'GTM-UNKNOWN' }, async get => inactive(await get('/zh-cn')));
+
+async function exerciseAlias(browser, get, site, container) {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const hits = [];
+  await context.route('**/*', async route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (aliases.some(([alias]) => url.origin === alias) || url.origin === origin) {
+      return route.fulfill(await get(url.pathname)); // replay clean SSR even for a dirty URL
+    }
+    hits.push([req.url(), req.headers().referer]);
+    return route.fulfill({ contentType: 'text/javascript', body: 'window.stubLoaded=true' });
+  });
+  try {
+    const page = await context.newPage();
+    page.setDefaultTimeout(4000);
+    for (const url of [origin, site]) {
+      await page.goto(url + '/zh-cn');
+      assert.equal(await page.locator(panel).isVisible(), url === site);
+    }
+    await page.click('[data-reject]');
+    await page.reload();
+    assert.deepEqual(hits, []);
+    await page.click(`${panel} button[aria-controls]`);
+    await page.click('[data-accept]');
+    await page.waitForFunction(() => window.stubLoaded);
+    assert.deepEqual(hits, [[`https://www.googletagmanager.com/gtm.js?id=${container}`, undefined]]);
+    const calls = await page.evaluate(() => window.dataLayer.map(args => Array.from(args)));
+    assert.deepEqual(calls.map(call => call[0]), ['consent', 'consent', 'set', 'js']);
+    assert.equal(calls[2][1].page_location, site + '/home');
+    hits.length = 0;
+    for (const suffix of ['?q=private', '#private']) {
+      await page.goto(site + '/zh-cn' + suffix);
+      assert.equal(await page.locator(panel).isVisible(), false);
+    }
+    await page.goto(site + '/zh-cn', { referer: 'https://example.org/?q=private' });
+    assert.deepEqual(hits, []);
+    await page.goto(site + '/zh-cn');
+    await page.waitForFunction(() => window.stubLoaded);
+    await page.click(`${panel} button[aria-controls]`);
+    await page.click('[data-reject]');
+    await page.waitForFunction(() => !window.stubLoaded);
+    hits.length = 0;
+    await page.reload();
+    assert.deepEqual(hits, []);
+  } finally { await context.close(); }
+}
+
 if (!process.argv.includes('--server-only')) {
   const { chromium } = await import(process.env.MIRROR_PLAYWRIGHT_MODULE || 'playwright');
   const browser = await chromium.launch({ args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND'] });
   try {
+    for (const [site, container] of aliases) {
+      await serve({ RE_CN_GTM: '1' }, get => exerciseAlias(browser, get, site, container));
+    }
     for (const on of [false, true]) await serve(on ? enabled : {}, get => exercise(browser, get, on));
   } finally {
     await browser.close();
