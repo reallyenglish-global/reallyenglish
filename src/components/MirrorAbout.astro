@@ -10,6 +10,12 @@ const locale=cn?'zh-cn':'en';
 const origin='https://www.reallyenglish.com';
 const image=(name:string)=>`/review-media/about-${name}.webp`;
 const departments=key==='team'?[...new Set(groups.map(row=>row[0]))]:[];
+const featured=key==='voices'?groups.slice(0,3):[];
+const stories=key==='voices'?groups.slice(3):[];
+// The approved stories are in column order, with different breaks per locale.
+const columnBreak=cn?5:11;
+const middle=stories.length>columnBreak?columnBreak:Math.ceil(stories.length/2);
+const contact=key==='delivery'?groups[8]:null;
 ---
 <!doctype html>
 <html lang={locale}>
@@ -26,60 +32,166 @@ const departments=key==='team'?[...new Set(groups.map(row=>row[0]))]:[];
   <main id="main" data-about={key}>
     <div class="banner">
       <img src={image(key==='values'?'values-'+lang:key)} alt=""/>
-      <h1>{title}</h1>{intro.map(line=><p>{line}</p>)}
+      <h1 class:list={{'sr-only':key==='voices'}}>{title}</h1>{intro.map(line=><p>{line}</p>)}
+      {key==='voices' && <>
+        <div class="highlights">
+          {featured.map(([quote,who,role],i)=><figure id={`voice-${i+1}`} tabindex="-1">
+            <blockquote>{quote}</blockquote>
+            <figcaption>{who}{role && <span>{role}</span>}</figcaption>
+          </figure>)}
+        </div>
+        {featured.length>1 && <nav aria-label={title}>
+          {featured.map((_,i)=><a href={`#voice-${i+1}`} aria-label={`${title} ${i+1}`}>{i+1}</a>)}
+        </nav>}
+      </>}
     </div>
     {key==='values' && <>
-      <section><h2>{groups[0][0]}</h2><p>{groups[0][1]}</p></section>
+      <section class="overview"><h2>{groups[0][0]}</h2><p>{groups[0][1]}</p></section>
       <section class="split mint"><img src={image('photo')} alt=""/><div>{groups[0].slice(2,4).map(line=><p>{line}</p>)}</div></section>
-      <section class="split"><div>{groups[0].slice(4,7).map(line=><p>{line}</p>)}</div><img src={image('network')} alt=""/></section>
-      <section class="lilac">{groups[0].slice(7).map(line=><p>{line}</p>)}</section>
+      <section class="split"><div>{groups[0].slice(4,6).map(line=><p>{line}</p>)}</div><img src={image('network')} alt=""/></section>
+      <section class="lilac">{groups[0].slice(6).map(line=><p>{line}</p>)}</section>
     </>}
-    {key==='team' && departments.map(department=><section>
+    {key==='team' && departments.map(department=><section class="department">
       <h2>{department}</h2>
       <div class="grid">
         {groups.map(([group,name,role,bio],i)=>group===department && <article>
-          <img loading="lazy" class="portrait" src={image(`team-${lang}-${i}`)} alt="" width="180" height="180"/>
+          <img loading="lazy" class="portrait" src={image(`team-${lang}-${i}`)} alt="" width="180" height="189"/>
           <h3>{name}</h3><strong>{role}</strong><p>{bio}</p>
         </article>)}
       </div>
     </section>)}
-    {key==='voices' && <section class="voices">
-      {groups.map(([quote,who,role])=><figure>
-        <blockquote>{quote}</blockquote>
-        <figcaption>{who}{role && <span>{role}</span>}</figcaption>
-      </figure>)}
+    {stories.length>0 && <section class="voices">
+      {[stories.slice(0,middle),stories.slice(middle)].map(column=>column.length>0 && <div>
+        {column.map(([quote,who,role])=><figure>
+          <blockquote>{quote}</blockquote>
+          <figcaption>{who}{role && <span>{role}</span>}</figcaption>
+        </figure>)}
+      </div>)}
     </section>}
-    {key==='delivery' && groups.map(([heading,sub,...lines],i)=><section class:list={['feature',{mint:i%2===1}]}>
-      {i<8 && <img src={image('icon-'+i)} alt="" loading="lazy"/>}
+    {key==='delivery' && groups.slice(0,8).map(([heading,sub,...lines],i)=><section class="feature">
+      <img src={image('icon-'+i)} alt="" loading="lazy" width="150" height="150"/>
       <div><h2>{heading}</h2><h3>{sub}</h3>{lines.map(line=><p>{line}</p>)}</div>
     </section>)}
-    <div class="end"><a class="trial-button contact" href={(cn?'/zh-cn':'')+'/contact-reallyenglish'}>{cn?'联系我们':'Contact us'}</a></div>
+    <div class="end">
+      {contact && <><h2>{contact[0]}</h2><h3>{contact[1]}</h3>{contact.slice(2).map(line=><p>{line}</p>)}</>}
+      <a class="trial-button contact" href={(cn?'/zh-cn':'')+'/contact-reallyenglish'}>{cn?'联系我们':'Contact us'}</a>
+    </div>
   </main>
   <MirrorFooter/>
 </body>
 </html>
 <style>
-  main{overflow-wrap:anywhere;font-size:17px;line-height:1.65}
-  .banner{position:relative;isolation:isolate;display:grid;place-content:center;background:#104732;min-height:clamp(250px,28vw,460px);text-align:center;padding:32px;color:white}
-  .banner img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;opacity:.79}
-  .banner p{font-size:clamp(18px,2vw,24px);margin:12px auto}
-  h1,h2,h3{line-height:1.3;font-weight:700}
-  h1{font-size:clamp(32px,4vw,52px);max-width:870px;margin:auto}
-  h2{font-size:clamp(26px,2.4vw,34px);color:#197b44;margin:0 0 24px}
-  h3{font-size:21px;margin:15px 0 8px}
-  section,.end{padding:clamp(36px,5vw,74px) max(7vw,(100% - 1040px)/2)}
-  .grid,.split,.voices{display:grid;gap:48px;grid-template-columns:repeat(2,minmax(0,1fr))}
-  .split{align-items:center}.split img{width:100%}
-  .mint{background:#e6f8e1}.lilac{background:#efe5ff}
-  [data-about=team] section,.end{text-align:center;border-top:1px solid #eee}
-  article{max-width:380px;margin:12px auto}
-  .portrait{border-radius:50%;object-fit:cover;border:2px solid #8b71db;display:block;margin:auto}
-  strong{display:block;font-size:14px;letter-spacing:1px;text-transform:uppercase}
-  p{margin:14px 0}
-  .voices{align-items:start;gap:26px}
-  figure,blockquote{margin:0}figure{border-radius:16px;background:#f4f4f4;padding:30px}
-  figure:nth-child(3n+1){background:#e6f8e1}figure:nth-child(3n+2){background:#efe5ff}
-  figcaption{font-weight:bold;margin-top:20px}figcaption span{display:block;font-weight:400;font-size:15px}
-  .feature{display:flex;align-items:center;gap:56px}.feature img{width:138px;max-height:160px}
-  @media(max-width:740px){.grid,.split,.voices{grid-template-columns:1fr;gap:24px}.feature{flex-direction:column;gap:18px}.feature img{width:96px}}
+  main[data-about] {
+    --bar:76px;
+    --band:460px;
+    --title:54px;
+    --heading:36px;
+    --sub:25.45px;
+    --leading:1.4;
+    --gutter:max(20px, (100% - 1080px)/2);
+    --inset:max(35px, (100% - 1050px)/2);
+    --re-purple:#6543ae;
+    overflow-wrap:anywhere;
+    font-size:18px;
+    line-height:1.614;
+    color:#333;
+  }
+  main h1,main h2,main h3,.banner p,.banner blockquote,.banner figcaption {line-height:var(--leading)}
+  main h2,main h3 {margin:0 0 10px;color:#222}
+  main h2 {font-size:var(--heading);font-weight:700}
+  main h3,.banner p,.banner figcaption {font-size:var(--sub);font-weight:400}
+  main p {margin:0 0 10px}
+  .banner {
+    position:relative;
+    isolation:isolate;
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    align-content:center;
+    background:#104732;
+    min-height:calc(var(--band) - var(--bar));
+    text-align:center;
+    padding:24px var(--inset) 10px;
+    color:white;
+    text-shadow:0 1px 5px #0008;
+  }
+  .banner img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center bottom;z-index:-1;opacity:.9}
+  .banner h1,.banner blockquote {margin:0;font-size:var(--title);font-weight:700}
+  .banner p {margin:10px 0 0}
+  [data-about=values] .banner {padding-inline:max(35px, (100% - 834px)/2)}
+  .overview {background:#f1f1f1;padding:50px max(20px, (100% - 972px)/2)}
+  .overview p {font-family:Georgia,serif}
+  .overview h2 {font-size:var(--title);color:#147f3d}
+  .split {padding:100px var(--inset);display:grid;grid-template-columns:40% 40%;gap:11.43%;justify-content:end}
+  .split img {width:100%;max-width:500px}
+  .mint {background:#e6f8e1;justify-content:start}
+  .mint img {max-width:700px}
+  .lilac {background:#efe5ff;padding:110px max(20px, (100% - 864px)/2)}
+  .feature {display:grid;grid-template-columns:29.6% 58%;background:#f9f9f9;padding:50px var(--inset)}
+  .feature img {width:150px;height:auto;max-width:100%}
+  .feature:lang(zh-cn) h2 {margin-top:10px}
+  .feature + .feature,.department + .department {margin-top:100px;border-top:1px solid #eee}
+  [data-about=team] .banner {--band:560px;--title:57.6px;padding-bottom:110px}
+  .department {padding:50px var(--gutter) 0;text-align:center}
+  .department h2 {max-width:756px;margin:0 auto 60px;color:#147f3d}
+  .grid,.voices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 28px}
+  article {padding:30px 40px 60px}
+  .portrait {display:block;margin:0 auto 30px;height:auto;max-width:100%;border-radius:50%;border:2px solid #8b71db}
+  article strong {display:block;font-size:16px;font-weight:400;letter-spacing:1px;text-transform:uppercase;margin-bottom:10px}
+  @media(min-width:1001px) {
+    .department:first-of-type .grid:has(> article:nth-child(3):last-child) {grid-template-rows:auto auto;grid-auto-flow:column}
+  }
+  /* The featured photo spans the whole band, including the space behind the header. */
+  [data-about=voices] .banner {--band:60vw;padding:0;overflow:clip}
+  [data-about=voices] .banner img {top:calc(-1 * var(--bar));height:calc(100% + var(--bar));object-position:left top}
+  .banner figure,blockquote,.voices figure {margin:0}
+  .highlights {display:flex;overflow-x:auto;scroll-snap-type:x mandatory}
+  .highlights figure {
+    flex:0 0 100%;min-width:0;scroll-snap-align:center;
+    display:grid;align-content:center;padding:30px var(--gutter) calc(30px + var(--bar));
+  }
+  .highlights figcaption {margin-top:10px}
+  .banner nav {position:absolute;inset:auto 0 16px;display:flex;gap:8px;justify-content:center}
+  .banner nav a {display:grid;place-items:center;background:#0008;border:1px solid white;border-radius:50%;width:40px;height:40px;text-decoration:none}
+  .banner nav a:hover,.banner nav a:focus-visible {background:#104732}
+  .voices {padding:100px var(--gutter) 0;text-align:center}
+  .voices figure {background:#f5f5f5;padding:60px 25px 35px}
+  .voices blockquote {font:italic 18px/1.614 Georgia,serif}
+  .voices figure+figure {margin-top:25px}
+  .voices figcaption {margin-top:35px;font-weight:700}
+  figcaption span {display:block;font-weight:400}
+  .end {text-align:center;padding:50px var(--gutter)}
+  .end p:last-of-type {margin-bottom:25px}
+  [data-about=team] .end {background:linear-gradient(100deg,#368349,#6543ae);padding-block:100px}
+  [data-about=team] .contact {border:2px solid white}
+  @media(max-width:1000px) {
+    main[data-about] {--title:42.64px;--heading:32px;--sub:24px;--leading:1.34}
+    [data-about=values] .banner {padding-inline:max(35px, 14.0625%)}
+    .overview,.department {padding-top:25px}
+    .overview {padding-bottom:25px}
+    .split,.feature,.grid,.voices {grid-template-columns:minmax(0,1fr);gap:50px}
+    .split {padding-block:50px}
+    .split img {grid-row:1}
+    .lilac {padding-block:50px}
+    .feature img {width:213px}
+    [data-about=team] .banner {--title:56.83px}
+    .department h2 {margin-bottom:55px}
+    .grid {gap:20px}
+    [data-about=voices] .banner {--band:78vw}
+    .voices {padding-top:70px;gap:25px}
+  }
+  @media(max-width:760px) {
+    main[data-about] {--bar:70px;--band:275px;--title:31.55px;--heading:28.13px;--sub:22.5px;--leading:1.25}
+    .banner {padding-block:30px 10px}
+    [data-about=values] .banner {padding-inline:35px}
+    [data-about=values]:lang(en) .banner {--band:300px}
+    .overview,.lilac {padding-block:22px}
+    .split,.feature {padding-block:24px;gap:34px}
+    .feature img {width:100%}
+    [data-about=team] .banner {--band:450px;--title:32.4px}
+    .department {padding-top:22px}
+    .department h2 {margin-bottom:52px}
+    [data-about=voices] .banner {--band:600px}
+    .highlights figure {padding-bottom:110px}
+    .voices {padding-top:45px}
+  }
 </style>
