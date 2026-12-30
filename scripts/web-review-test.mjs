@@ -337,6 +337,49 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
           for(const width of [390,1440]) {
             await page.setViewportSize({width,height:900});
             const mobile=width===390;
+            // Keep the browser pass within the server watchdog. HTTP coverage below visits every story.
+            const samples=['cases0','cases1','china0','china1','post0','post8'];
+            for(const path of [...indexes,...articles.filter(([id])=>samples.includes(id)).map(row=>row[1])]) {
+              await page.goto(origin+path);
+              const label=`${path} at ${width}`;
+              const blog=path.startsWith('/blog');
+              const listing=indexes.includes(path);
+              const layout=await page.evaluate(()=>{
+                const rect=selector=>document.querySelector(selector)?.getBoundingClientRect();
+                return {
+                  overflow:document.documentElement.scrollWidth>innerWidth,
+                  image:rect('main img')?.width,
+                  edge:rect('main img')?.bottom,
+                  filters:[...document.querySelectorAll('main .banner img, main .cover img')].map(img=>getComputedStyle(img).filter),
+                  text:rect('main article p:not(.meta)')?.width,
+                  side:rect('main aside')?.width,
+                  first:rect('main article')?.width,
+                  current:document.querySelector('.pages [aria-current="page"]')?.getAttribute('href'),
+                  links:[...document.querySelectorAll('.cards .read')].map(a=>a.getAttribute('href')),
+                };
+              });
+              assert.equal(layout.overflow,false,label);
+              if(!blog) assert.ok(layout.filters.length && layout.filters.every(f=>f==='brightness(0.45)'),`case text backdrop ${label}`);
+              if(blog) {
+                assert.equal(layout.first,mobile?350:710,`post column ${label}`);
+                if(!mobile) assert.equal(layout.side,340,`related posts ${label}`);
+                if(listing) {
+                  assert.equal(layout.current,path==='/blog/page/1'?'/blog':path,label);
+                  const posts=articles.filter(row=>row[2]==='blog').map(row=>row[1]);
+                  const start=path==='/blog/page/2'?10:path==='/blog/page/3'?20:0;
+                  assert.deepEqual(layout.links,path==='/blog/all'?posts:posts.slice(start,start+10),label);
+                }
+              } else {
+                assert.equal(layout.image,width,`full width banner ${label}`);
+                if(listing) {
+                  assert.equal(layout.edge,mobile?480:1020,`banner boundary ${label}`);
+                  assert.equal(layout.first,mobile?350:527,`case card ${label}`);
+                } else {
+                  assert.equal(layout.text,mobile?350:804,`case body ${label}`);
+                  assert.ok((mobile?[450,600]:[500,580]).includes(layout.edge),`case banner ${label}`);
+                }
+              }
+            }
             for(const [key,,en,zh] of solutions) for(const path of [en,zh]) {
               await page.goto(origin+path);
               const layout=await page.evaluate(()=>{
@@ -359,7 +402,7 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
               }
             }
           }
-          console.log('PASS: desktop and mobile Solutions geometry in both languages');
+          console.log('PASS: desktop and mobile resource layouts, blog pagination and Solutions geometry in both languages');
         } finally {await browser.close();}
       }
       for(const [,label,en,zh,keys] of solutions){
@@ -435,7 +478,20 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
         assert.equal($('form,iframe,main b').length,0);
         assert.equal($('meta[name=robots]').attr('content'),'noindex,nofollow');
         assert.equal($('link[rel=canonical]').attr('href'),'https://www.reallyenglish.com'+(path==='/blog/page/1'?'/blog':path));
-        if(!indexes.includes(path)) assert.equal($('main h1').text(),'<b>Headline</b>');
+        if(!indexes.includes(path)) {
+          assert.equal($('main h1').text(),'<b>Headline</b>');
+          assert.equal($('main article p:not(.meta)').first().text(),'<b>Example</b>');
+          if(path.startsWith('/blog/')) {
+            assert.equal($('main aside a img').length,4);
+            assert.equal($('main article .back').attr('href'),'/blog');
+          } else {
+            assert.equal($('main h1').siblings('img').length,1);
+            if(path===articles.find(([id])=>id==='cases1')[1]) {
+              assert.equal($('main h1').siblings('p').text(),'Subtitle');
+              assert.equal($('main aside p').first().text(),'Sector: Example');
+            }
+          }
+        }
         if(path===caseEn || path===caseZh){
           assert.equal($('.language a[lang="zh-cn"]').attr('href'),caseZh);
           assert.equal($('.language a[lang="en"]').attr('href'),caseEn);
@@ -475,6 +531,7 @@ try {
   for(const [id,,,n] of articles){
     resources[id]={title:'<b>Headline</b>',summary:'Example',category:'Example',rows:[['text','<b>Example</b>'],...Array.from({length:n},(_,i)=>['image',String(i)])]};
   }
+  resources.cases1.rows.unshift(['heading','Subtitle'],['text','Sector: Example']);
   for(const name of resourceFiles) await writeFile(join(dir,name),'fixture');
   await writeFile(join(dir,'resources.json'),JSON.stringify(resources));
   const about={};
