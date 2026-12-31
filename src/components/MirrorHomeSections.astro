@@ -32,5 +32,26 @@ const partners = [['pearson.png','Pearson'],['british-council.png','British Coun
 <div class="feature-row section-inner">{firstTiles.map(([image,title,description])=><div class="feature-tile">{media && <img src={`/review-media/${image}`} alt="" loading="lazy"/>}<h3>{title}</h3><p>{description}</p></div>)}</div>
 <section class="content-panel" aria-labelledby="how-title"><div class="section-inner"><h2 id="how-title">{zh?'我们如何做到':"How we do it"}</h2><p>{zh?'我们持续改进课程内容和学习管理工具，以满足合作伙伴不断变化的需求。凭借在全球部署数千个项目的经验，我们帮助每位学习者更高效地进步。':"We consistently invest time and energy into the development of our content and learner management tools to meet the changing needs of our partners, and their students. We have the experience of thousands of deployments around the world, and our priority is to ensure that every learner improves in the most efficient way possible."}</p><p>{zh?'数字化与混合式学习能为英语课程增添价值。我们还提供白标方案，让您在云端平台上展示自己的品牌。':"We also recognise that English language provision is a highly competitive environment, and that effective digital and blended learning can add value to your program. Plus, we know that your brand matters too. That’s why we offer the option of a fully white-labelled, cloud-hosted solution so that you can put your stamp on our platform."}</p></div></section>
 <div class="feature-row section-inner">{secondTiles.map(([image,title,description])=><div class="feature-tile">{media && <img src={`/review-media/${image}`} alt="" loading="lazy"/>}<h3>{title}</h3><p>{description}</p></div>)}</div>
-{media ? <section class="app-promotion"><div class="section-inner app-grid"><img class="app-devices" src="/review-media/app-progress.png" alt="Learn English Now app lesson and course progress on mobile devices" loading="lazy"/><div><h2>{zh?'移动应用':"Get our App."}</h2><p>{zh?'使用 Learn English Now 应用，随时随地在移动设备上学习。':"Use the Learn English Now app to study anytime anywhere on your mobile device."}</p><br/><img style="max-width:100%" src="/review-media/app-store.svg" alt="Download on the App Store" width="160" loading="lazy"/><br/><img style="max-width:100%" src="/review-media/google-play.png" alt="Get it on Google Play" width="165" loading="lazy"/></div></div></section> : <section class="app-promotion"><div class="section-inner"><h2>{zh?'移动应用':"Get our App."}</h2><p>{zh?'使用 Learn English Now 应用，随时随地在移动设备上学习。':"Use the Learn English Now app to study anytime anywhere on your mobile device."}</p></div></section>}
+<section class="app-promotion">
+  <div class:list={['section-inner', {'app-grid': media}]}>
+    {media && <img class="app-devices" src="/review-media/app-progress.png" alt="Learn English Now app lesson and course progress on mobile devices" loading="lazy"/>}
+    <div>
+      <h2>{zh?'移动应用':"Get our App."}</h2>
+      <p>{zh?'使用 Learn English Now 应用，随时随地在移动设备上学习。':"Use the Learn English Now app to study anytime anywhere on your mobile device."}</p>
+      {media && <div class="store-badges">
+        <a href="https://apps.apple.com/app/id1475769172" referrerpolicy="no-referrer">
+          <img src="/review-media/app-store.svg" alt="Download on the App Store" width="150" height="50" loading="lazy"/>
+        </a>
+        <a href="https://play.google.com/store/apps/details?id=com.reallyenglish.learn_english_now" referrerpolicy="no-referrer">
+          <img src="/google-play-badge.png" alt="Get it on Google Play" width="190" height="74" loading="lazy"/>
+        </a>
+      </div>}
+    </div>
+  </div>
+</section>
+<style>
+  .store-badges { display: inline-flex; flex-direction: column; align-items: center; margin-top: 1rem; max-width: 100%; }
+  .store-badges a { max-width: 100%; }
+  .store-badges img { display: block; max-width: 100%; height: auto; }
+</style>
 <section class="partnerships" aria-labelledby="partners-title"><div class="section-inner"><h2 id="partners-title">{zh?'合作伙伴':"SOLUTIONS IN PARTNERSHIP WITH:"}</h2><div class="partner-logos" style="flex-wrap:wrap">{partners.map(([image,name])=>media ? <img src={`/review-media/${image}`} alt={name} loading="lazy"/> : <span>{name}</span>)}</div></div></section>
