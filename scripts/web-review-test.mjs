@@ -461,6 +461,15 @@ async function check(mode,crm,brand,expected,pack='',catalogue='',valid=true,val
       assert.equal((await get(media)).status,expected && pack ? 200 : 404);
       if (expected && pack) {
         assert.deepEqual(await get(media,host,{range:'bytes=1-3'}),{status:206,html:'ynt'});
+        for (const path of ['/', '/zh-cn']) {
+          const $ = load((await get(path)).html);
+          const badges = $('.app-promotion a');
+          assert.equal(badges.length, 2, path);
+          const apple = badges.filter('[href="https://apps.apple.com/app/id1475769172"]');
+          const play = badges.filter('[href="https://play.google.com/store/apps/details?id=com.reallyenglish.learn_english_now"]');
+          assert.equal(apple.find('img[src="/review-media/app-store.svg"][alt="Download on the App Store"]').length, 1);
+          assert.equal(play.find('img[src="/google-play-badge.png"][alt="Get it on Google Play"]').length, 1);
+        }
         assert.equal((await get(media,host,{range:'bytes=100-'})).status,416);
       }
       assert.equal((await get(media,'www.reallyenglish.com')).status,404);

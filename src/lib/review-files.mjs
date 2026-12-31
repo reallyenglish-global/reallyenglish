@@ -8,7 +8,6 @@ export const files = Object.freeze([
   'cambridge.png',
   'client-driven.svg',
   'customize.svg',
-  'google-play.png',
   'harper-collins.png',
   'hero-background.mp4',
   'hero-poster.jpg',
